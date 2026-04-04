@@ -15,14 +15,19 @@
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import (
+    PackageNotFoundError,
+    get_package_prefix,
+    get_package_share_directory,
+)
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, TextSubstitution
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
+from launch_ros.parameter_descriptions import ParameterValue
 from nav2_common.launch import RewrittenYaml
 
 
@@ -45,6 +50,9 @@ def generate_launch_description():
     rviz_config_file = LaunchConfiguration("rviz_config_file")
     use_robot_state_pub = LaunchConfiguration("use_robot_state_pub")
     use_rviz = LaunchConfiguration("use_rviz")
+    use_web_adapter = LaunchConfiguration("use_web_adapter")
+    use_rosbridge = LaunchConfiguration("use_rosbridge")
+    rosbridge_port = LaunchConfiguration("rosbridge_port")
 
     # Declare the launch arguments
     declare_namespace_cmd = DeclareLaunchArgument(
@@ -56,7 +64,7 @@ def generate_launch_description():
     declare_slam_cmd = DeclareLaunchArgument(
         "slam",
         default_value="False",
-        description="Whether run a SLAM. If True, it will disable small_gicp and send static tf (map->odom)",
+        description="Whether run a SLAM. If True, it will disable small_gicp and run slam_toolbox-based mapping/localization",
     )
 
     declare_world_cmd = DeclareLaunchArgument(
@@ -87,7 +95,7 @@ def generate_launch_description():
 
     declare_use_sim_time_cmd = DeclareLaunchArgument(
         "use_sim_time",
-        default_value="False",
+        default_value="False",#False
         description="Use simulation (Gazebo) clock if True",
     )
 
@@ -133,6 +141,24 @@ def generate_launch_description():
         "use_rviz", default_value="True", description="Whether to start RVIZ"
     )
 
+    declare_use_web_adapter_cmd = DeclareLaunchArgument(
+        "use_web_adapter",
+        default_value="True",
+        description="Whether to start web_adapter node",
+    )
+
+    declare_use_rosbridge_cmd = DeclareLaunchArgument(
+        "use_rosbridge",
+        default_value="True",
+        description="Whether to start rosbridge websocket server",
+    )
+
+    declare_rosbridge_port_cmd = DeclareLaunchArgument(
+        "rosbridge_port",
+        default_value="9090",
+        description="Port for rosbridge websocket server",
+    )
+
     configured_params = ParameterFile(
         RewrittenYaml(
             source_file=params_file,
@@ -143,17 +169,17 @@ def generate_launch_description():
         allow_substs=True,
     )
 
-    start_robot_state_publisher_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(launch_dir, "robot_state_publisher_launch.py")
-        ),
-        # NOTE: This startup file is only used when the navigation module is standalone
-        condition=IfCondition(use_robot_state_pub),
-        launch_arguments={
-            "namespace": namespace,
-            "use_sim_time": use_sim_time,
-        }.items(),
-    )
+    # start_robot_state_publisher_cmd = IncludeLaunchDescription(
+    #     PythonLaunchDescriptionSource(
+    #         os.path.join(launch_dir, "robot_state_publisher_launch.py")
+    #     ),
+    #     # NOTE: This startup file is only used when the navigation module is standalone
+    #     condition=IfCondition(use_robot_state_pub),
+    #     launch_arguments={
+    #         "namespace": namespace,
+    #         "use_sim_time": use_sim_time,
+    #     }.items(),
+    # )
 
     start_livox_ros_driver2_node = Node(
         package="livox_ros_driver2",
@@ -198,6 +224,41 @@ def generate_launch_description():
         }.items(),
     )
 
+    web_adapter_cmd = Node(
+        package="web_adapter",
+        executable="web_adapter_node",
+        name="web_adapter",
+        output="screen",
+        namespace=namespace,
+        parameters=[{"use_sim_time": use_sim_time}],
+        condition=IfCondition(use_web_adapter),
+    )
+
+    try:
+        get_package_prefix("rosbridge_server")
+        rosbridge_pkg_available = True
+    except PackageNotFoundError:
+        rosbridge_pkg_available = False
+
+    if rosbridge_pkg_available:
+        rosbridge_cmd = Node(
+            package="rosbridge_server",
+            executable="rosbridge_websocket",
+            name="rosbridge_websocket",
+            output="screen",
+            parameters=[{"port": ParameterValue(rosbridge_port, value_type=int)}],
+            condition=IfCondition(use_rosbridge),
+        )
+    else:
+        rosbridge_cmd = LogInfo(
+            condition=IfCondition(use_rosbridge),
+            msg=(
+                "[rm_navigation_reality_launch] rosbridge_server is not installed; "
+                "skip rosbridge websocket. Install 'ros-humble-rosbridge-suite' "
+                "or launch with use_rosbridge:=False."
+            )
+        )
+
     ld = LaunchDescription()
 
     # Declare the launch options
@@ -214,12 +275,17 @@ def generate_launch_description():
     ld.add_action(declare_use_robot_state_pub_cmd)
     ld.add_action(declare_use_rviz_cmd)
     ld.add_action(declare_use_respawn_cmd)
+    ld.add_action(declare_use_web_adapter_cmd)
+    ld.add_action(declare_use_rosbridge_cmd)
+    ld.add_action(declare_rosbridge_port_cmd)
 
     # Add the actions to launch all of the navigation nodes
-    ld.add_action(start_robot_state_publisher_cmd)
+    # ld.add_action(start_robot_state_publisher_cmd)
     ld.add_action(start_livox_ros_driver2_node)
     ld.add_action(bringup_cmd)
     ld.add_action(joy_teleop_cmd)
     ld.add_action(rviz_cmd)
+    ld.add_action(web_adapter_cmd)
+    ld.add_action(rosbridge_cmd)
 
     return ld

@@ -18,6 +18,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
@@ -35,6 +36,7 @@ def generate_launch_description():
     autostart = LaunchConfiguration("autostart")
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
+    publish_static_map_to_odom = LaunchConfiguration("publish_static_map_to_odom")
 
     # Variables
     lifecycle_nodes = ["map_saver"]
@@ -83,6 +85,15 @@ def generate_launch_description():
 
     declare_log_level_cmd = DeclareLaunchArgument(
         "log_level", default_value="info", description="log level"
+    )
+
+    declare_publish_static_map_to_odom_cmd = DeclareLaunchArgument(
+        "publish_static_map_to_odom",
+        default_value="False",
+        description=(
+            "Whether to publish a static map->odom transform. "
+            "Keep False when slam_toolbox is publishing map->odom dynamically."
+        ),
     )
 
     start_map_saver_server_cmd = Node(
@@ -138,6 +149,23 @@ def generate_launch_description():
             ("/map_updates", "map_updates"),
         ],
     )
+    # bringup_imu_complementary_filter_node = Node(
+    #     package='imu_complementary_filter',
+    #     executable='complementary_filter_node',
+    #     name='complementary_filter_gain_node',
+    #     output='screen',
+    #     parameters=[
+    #         {'do_bias_estimation': True},
+    #         {'do_adaptive_gain': True},
+    #         {'use_mag': False},
+    #         {'gain_acc': 0.01},
+    #         {'gain_mag': 0.01},
+    #     ],
+    #     remappings=[
+    #         ('/imu/data_raw', 'livox/imu'),
+    #         ('/imu/data', 'imu/data'),
+    #     ]
+    # )
 
     start_point_lio_node = Node(
         package="point_lio",
@@ -153,12 +181,38 @@ def generate_launch_description():
         ],
         arguments=["--ros-args", "--log-level", log_level],
     )
+    
+    # start_point_lio_node = Node(
+    #     package="fast_lio",
+    #     executable="fastlio_mapping",
+    #     name="fast_lio",
+    #     output="screen",
+    #     respawn=use_respawn,
+    #     respawn_delay=2.0,
+    #      remappings=[
+    #         ('/tf', 'tf'),
+    #         # ('/tf_static', 'tf_static'),
+    #         ('/Odometry', 'aft_mapped_to_init'),
+    #         ('/cloud_registered', 'cloud_registered'),
+    #         ('/cloud_effected', 'cloud_effected'),
+    #         ('/cloud_registered_body', 'cloud_registered_body'),
+    #         ('/parameter_events', 'parameter_events'),
+    #         ('/path', 'path'),
+    #     ],
+    #     parameters=[
+    #         configured_params,
+    #         {"prior_pcd.enable": False},
+    #         {"pcd_save.pcd_save_en": True},
+    #     ],
+    #     arguments=["--ros-args", "--log-level", log_level],
+    # )
 
     start_static_transform_node = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
         name="static_transform_publisher_map2odom",
         output="screen",
+        condition=IfCondition(publish_static_map_to_odom),
         arguments=[
             "--x",
             "0.0",
@@ -188,6 +242,7 @@ def generate_launch_description():
     ld.add_action(declare_autostart_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_publish_static_map_to_odom_cmd)
 
     # Running Map Saver Server
     ld.add_action(start_map_saver_server_cmd)
@@ -195,6 +250,7 @@ def generate_launch_description():
 
     ld.add_action(start_pointcloud_to_laserscan_node)
     ld.add_action(start_sync_slam_toolbox_node)
+    # ld.add_action(bringup_imu_complementary_filter_node)
     ld.add_action(start_point_lio_node)
     ld.add_action(start_static_transform_node)
 

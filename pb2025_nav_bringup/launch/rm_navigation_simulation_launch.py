@@ -20,7 +20,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, TextSubstitution
+from launch.substitutions import LaunchConfiguration, TextSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
 from nav2_common.launch import RewrittenYaml
@@ -59,13 +59,14 @@ def generate_launch_description():
     declare_namespace_cmd = DeclareLaunchArgument(
         "namespace",
         default_value="red_standard_robot1",
+        #red_standard_robot1
         description="Top-level namespace",
     )
 
     declare_slam_cmd = DeclareLaunchArgument(
         "slam",
         default_value="False",
-        description="Whether run a SLAM. If True, it will disable small_gicp and send static tf (map->odom)",
+        description="Whether run a SLAM. If True, it will disable small_gicp and run slam_toolbox-based mapping/localization",
     )
 
     declare_world_cmd = DeclareLaunchArgument(
@@ -135,7 +136,15 @@ def generate_launch_description():
     declare_use_rviz_cmd = DeclareLaunchArgument(
         "use_rviz", default_value="True", description="Whether to start RVIZ"
     )
+    declare_use_light_rviz_cmd = DeclareLaunchArgument(
+        "use_light_rviz",
+        default_value="false",
+        description="Use lightweight RViz (no point clouds, 10Hz) to reduce lag.",
+    )
+    use_light_rviz = LaunchConfiguration("use_light_rviz", default="false")
+    rviz_light_config_path = os.path.join(bringup_dir, "rviz", "nav2_light_view.rviz")
 
+    # 仅 use_light_rviz:=true 时启轻量 RViz；否则且 use_rviz 时启默认 RViz（避免 PythonExpression 未定义）
     start_velodyne_convert_tool = Node(
         package="ign_sim_pointcloud_tool",
         executable="ign_sim_pointcloud_tool_node",
@@ -145,13 +154,22 @@ def generate_launch_description():
         parameters=[configured_params],
     )
 
-    rviz_cmd = IncludeLaunchDescription(
+    rviz_cmd_default = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(launch_dir, "rviz_launch.py")),
-        condition=IfCondition(use_rviz),
+        condition=IfCondition(PythonExpression([use_rviz, " == 'True' and ", use_light_rviz, " != 'true'"])),
         launch_arguments={
             "namespace": namespace,
             "use_sim_time": use_sim_time,
             "rviz_config": rviz_config_file,
+        }.items(),
+    )
+    rviz_cmd_light = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(launch_dir, "rviz_launch.py")),
+        condition=IfCondition(use_light_rviz),
+        launch_arguments={
+            "namespace": namespace,
+            "use_sim_time": use_sim_time,
+            "rviz_config": rviz_light_config_path,
         }.items(),
     )
 
@@ -193,12 +211,14 @@ def generate_launch_description():
     ld.add_action(declare_use_composition_cmd)
     ld.add_action(declare_rviz_config_file_cmd)
     ld.add_action(declare_use_rviz_cmd)
+    ld.add_action(declare_use_light_rviz_cmd)
     ld.add_action(declare_use_respawn_cmd)
 
     # Add the actions to launch all of the navigation nodes
     ld.add_action(start_velodyne_convert_tool)
     ld.add_action(bringup_cmd)
     ld.add_action(joy_teleop_cmd)
-    ld.add_action(rviz_cmd)
+    ld.add_action(rviz_cmd_default)
+    ld.add_action(rviz_cmd_light)
 
     return ld

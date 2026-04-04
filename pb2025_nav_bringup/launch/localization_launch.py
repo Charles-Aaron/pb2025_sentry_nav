@@ -130,6 +130,31 @@ def generate_launch_description():
         arguments=["--ros-args", "--log-level", log_level],
     )
 
+    # start_point_lio_node = Node(
+    #     package="fast_lio",
+    #     executable="fastlio_mapping",
+    #     name="fast_lio",
+    #     output="screen",
+    #     respawn=use_respawn,
+    #     respawn_delay=2.0,
+    #      remappings=[
+    #         ('/tf', 'tf'),
+    #         # ('/tf_static', 'tf_static'),
+    #         ('/Odometry', 'aft_mapped_to_init'),
+    #         ('/cloud_registered', 'cloud_registered'),
+    #         ('/cloud_effected', 'cloud_effected'),
+    #         ('/cloud_registered_body', 'cloud_registered_body'),
+    #         ('/parameter_events', 'parameter_events'),
+    #         ('/path', 'path'),
+    #     ],
+    #     parameters=[
+    #         configured_params,
+    #         {"prior_pcd.enable": False},
+    #         {"pcd_save.pcd_save_en": True},
+    #     ],
+    #     arguments=["--ros-args", "--log-level", log_level],
+    # )
+
     load_nodes = GroupAction(
         condition=IfCondition(PythonExpression(["not ", use_composition])),
         actions=[

@@ -14,6 +14,8 @@
 //
 // Original work based on sensor_scan_generation package by Hongbiao Zhu.
 
+#include <cstdlib>
+#include <exception>
 #include <math.h>
 
 #include "nav_msgs/msg/odometry.hpp"
@@ -272,7 +274,8 @@ int main(int argc, char **argv) {
 
   downSizeFilter.setLeafSize(scanVoxelSize, scanVoxelSize, scanVoxelSize);
 
-  rclcpp::Rate rate(100);
+  // 30Hz 轮询即可，100Hz 会与 Point LIO/Nav2 争抢 CPU，导致整机卡顿（以前不卡可能是未开双车或 terrain 未同时跑）
+  rclcpp::Rate rate(30);
   bool status = rclcpp::ok();
   while (status) {
     rclcpp::spin_some(nh);
@@ -692,5 +695,15 @@ int main(int argc, char **argv) {
     rate.sleep();
   }
 
-  return 0;
+  try {
+    nh.reset();
+  } catch (const std::exception &) {
+    // Ignore: context may already be invalid after SIGINT
+  }
+  try {
+    rclcpp::shutdown();
+  } catch (const std::exception &) {
+  }
+  // 直接 exit，避免栈展开时 rclcpp::Rate 析构在 rcl 已 shutdown 后创建 guard condition 导致 abort(-6)
+  std::exit(0);
 }

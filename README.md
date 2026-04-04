@@ -112,7 +112,7 @@ cd ~/ros_ws
 ```
 
 ```bash
-git clone --recursive https://github.com/SMBU-PolarBear-Robotics-Team/pb2025_sentry_nav.git src/pb2025_sentry_nav
+git clone --recursive https://github.com/SMBU-PolarBear-Robotics-Team/pb2025_sentry_nav.git src/navigation/pb2025_sentry_nav
 ```
 
 下载先验点云:
@@ -194,7 +194,8 @@ world:=<YOUR_WORLD_NAME> \
 slam:=False \
 use_robot_state_pub:=True
 ```
-
+max_velocity: [1.5, 1.5, 3.0]
+    min_velocity: [-1.5, -1.5, -3.0]
 ### 2.4 Launch Arguments
 
 启动参数在仿真和实车中大部分是通用的。以下是所有启动参数表格的图例。

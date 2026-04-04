@@ -52,16 +52,17 @@ def generate_launch_description():
 
     declare_robot_name_cmd = DeclareLaunchArgument(
         "robot_name",
-        default_value="simulation_robot",
+         default_value="pb2025_sentry_robot",
+        # default_value="simulation_robot",
         description="The file name of the robot xmacro to be used",
     )
 
-    bringup_cmd_group = GroupAction(
-        [
-            PushRosNamespace(namespace=namespace),
-            SetRemap("/tf", "tf"),
-            SetRemap("/tf_static", "tf_static"),
-            IncludeLaunchDescription(
+    # bringup_cmd_group = GroupAction(
+    #     [
+    #         PushRosNamespace(namespace=namespace),
+    #         SetRemap("/tf", "tf"),
+    #         SetRemap("/tf_static", "tf_static"),
+    bringup_cmd_group = IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     os.path.join(
                         pkg_pb2025_robot_description_dir,
@@ -76,8 +77,8 @@ def generate_launch_description():
                     "use_rviz": "False",
                 }.items(),
             ),
-        ]
-    )
+    #     ]
+    # )
 
     # Create the launch description and populate
     ld = LaunchDescription()

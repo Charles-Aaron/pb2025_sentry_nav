@@ -1,36 +1,91 @@
 livox_ros_driver2:
   ros__parameters:
-    xfer_format: 4                                      # 0-PointCloud2Msg(PointXYZRTL), 1-LivoxCustomMsg, 2-PclPxyziMsg, 3-LivoxImuMsg, 4-AllMsg
+    xfer_format: 1                                      # 0-PointCloud2Msg(PointXYZRTL), 1-LivoxCustomMsg, 2-PclPxyziMsg, 3-LivoxImuMsg, 4-AllMsg
     multi_topic: 0                                      # 0-All LiDARs share the same topic, 1-One LiDAR one topic
     data_src: 0                                         # 0-lidar, others-Invalid data src
-    publish_freq: 20.0                                  # frequency of publish, 5.0, 10.0, 20.0, 50.0, etc.
+    publish_freq: 30.0                                  # frequency of publish, 5.0, 10.0, 20.0, 50.0, etc.
     output_data_type: 0
     frame_id: front_mid360
     user_config_path: $(find-pkg-share pb2025_nav_bringup)/config/reality/mid360_user_config.json
     cmdline_input_bd_code: livox0000000001
     lvx_file_path: ""
 
+# fast_lio:
+#   ros__parameters:
+#         feature_extract_enable: false
+#         point_filter_num: 3
+#         max_iteration: 3
+#         filter_size_surf: 0.3
+#         filter_size_map: 0.3
+#         cube_side_length: 1000.0
+#         runtime_pos_log_enable: false
+#         map_file_path: "/home/nuc/rm_2025/src/pb2025_sentry_nav/FAST_LIO/PCD/blue.pcd"
+
+#         common:
+#             lid_topic:  "/livox/lidar"
+#             imu_topic:  "/livox/imu"
+#             time_sync_en: false         # ONLY turn on when external time synchronization is really not possible
+#             time_offset_lidar_to_imu: 0.0 # Time offset between lidar and IMU calibrated by other algorithms, e.g. LI-Init (can be found in README).
+#                                         # This param will take effect no matter what time_sync_en is. So if the time offset is not known exactly, please set as 0.0
+
+#         preprocess:
+#             lidar_type: 1                # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR, 4 for any other pointcloud input
+#             scan_line:  4
+#             blind: 0.5
+#             timestamp_unit: 3
+#             scan_rate: 10
+#             running_mode: 1              # 0 for mapping, 1 for location
+#             map_path: "/home/nuc/rm_2025/src/pb2025_sentry_nav/FAST_LIO/PCD/blue.pcd"
+#             init_T: [ 0.0, 0.0, 0.0]
+#             init_rpy: [0.0, 0.0, 0.0]          # (°/s)
+
+#         mapping:
+#             acc_cov: 0.1
+#             gyr_cov: 0.1
+#             b_acc_cov: 0.0001
+#             b_gyr_cov: 0.0001
+#             fov_degree:    360.0
+#             det_range:     100.0
+#             extrinsic_est_en:  true      # true: enable the online estimation of IMU-LiDAR extrinsic
+#             extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+#             extrinsic_R: [ 1., 0., 0.,
+#                             0., 1., 0.,
+#                             0., 0., 1.]
+
+#         publish:
+#             path_en: true                # true: publish Path
+#             effect_map_en: false         # true: publish Effects
+#             map_en: true                 # true: publish Map cloud
+#             scan_publish_en:  true       # false: close all the point cloud output
+#             dense_publish_en: false      # false: low down the points number in a global-frame point clouds scan.
+#             scan_bodyframe_pub_en: true  # true: output the point cloud scans in IMU-body-frame
+
+#         pcd_save:
+#             pcd_save_en: true
+#             interval: -1                 # how many LiDAR frames saved in each pcd file; 
+                                        # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.                           # how many LiDAR frames saved in each pcd file;
+                                                        # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
 point_lio:
   ros__parameters:
     use_imu_as_input: False                             # Change to True to use IMU as input of Point-LIO
-    prop_at_freq_of_imu: True
+    prop_at_freq_of_imu: True                           #让状态传播按照 IMU 的频率执行，而不是只跟着 LiDAR 帧走。True 可在快速运动时减少漂移，但对算力有更高需求。
     check_satu: True
-    init_map_size: 10
-    point_filter_num: 8                                 # Options: 4, 3
-    space_down_sample: True
-    filter_size_surf: 0.2                               # Options: 0.5, 0.3, 0.2, 0.15, 0.1
-    filter_size_map: 0.2                                # Options: 0.5, 0.3, 0.15, 0.1
-    ivox_nearby_type: 18                                # Options: 0, 6, 18, 26
-    runtime_pos_log_enable: False                       # Option: True
+    init_map_size: 10                                   #初始体素地图的半径（米），影响启动时的空间缓存范围；10 表示中心 ±10 m 的立方体。越大越占内存，但能容纳更早期的环境信息
+    point_filter_num: 8                                 # Options: 4, 3，每个体素保留的点数上限。数字越小滤波越强，点云更稀疏、算力压力更小；越大保留更多细节，但计算更重。
+    space_down_sample: True                             #是否对输入点云做体素下采样。True 可以大幅降噪、减轻匹配压力，通常情况下建议保持开启
+    filter_size_surf: 0.2                               # Options: 0.5, 0.3, 0.2, 0.15, 0.1，取平面特征时使用的体素尺寸（米）。值越小，保留越多细节但运算更慢；可与 point_filter_num 联动调节。
+    filter_size_map: 0.2                                # Options: 0.5, 0.3, 0.15, 0.1，构建全局地图的体素尺寸。通常不小于 filter_size_surf。减小可提高地图分辨率，但会提升内存与查找开销。
+    ivox_nearby_type: 18                                # Options: 0, 6, 18, 26，匹配时查询的邻域体素数量（0、6、18、26 分别代表接触的立方体数量）。选择 18 可在保证鲁棒性的同时兼顾效率；需要更强鲁棒性可选 26，但计算会更慢。
+    runtime_pos_log_enable: False                       # Option: True，若设为 True，将把实时位姿写入日志文件，便于离线分析，不过会占用存储。
 
     common:
       lid_topic: "livox/lidar"
       imu_topic: "livox/imu"
-      con_frame: False                                  # True: if you need to combine several LiDAR frames into one
-      con_frame_num: 1                                  # the number of frames combined
-      cut_frame: False                                  # True: if you need to cut one LiDAR frame into several subframes
-      cut_frame_time_interval: 0.05                     # should be integral fraction of 1 / LiDAR frequency
-      time_diff_lidar_to_imu: 0.0                       # Time offset between LiDAR and IMU calibrated by other algorithms, e.g., LI-Init (find in Readme)
+      con_frame: False                                  # True: if you need to combine several LiDAR frames into one，是否把多帧 LiDAR 点云合成一帧；高速场景或帧率过低时才开启
+      con_frame_num: 1                                  # the number of frames combined合成时累计的帧数，只有在 con_frame=True 时生效。
+      cut_frame: False                                  # True: if you need to cut one LiDAR frame into several subframes是否把单帧 LiDAR 数据切成多个子帧，用于高频 LiDAR 提升实时性
+      cut_frame_time_interval: 0.05                     # should be integral fraction of 1 / LiDAR frequency切分的时间间隔，需为 LiDAR 帧周期的整数分数，通常设成 1/频率 的合适倍数。
+      time_diff_lidar_to_imu: 0.0                       # Time offset between LiDAR and IMU calibrated by other algorithms, e.g., LI-Init (find in Readme)LiDAR 与 IMU 的时间偏移（秒），已做跨传感器标定时填入校正值，否则保持 0。
 
     prior_pcd:
       enable: False
@@ -42,34 +97,34 @@ point_lio:
       lidar_type: 1                                     # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR
       scan_line: 4
       timestamp_unit: 3                                 # the unit of time/t field in the PointCloud2 rostopic: 0-second, 1-milisecond, 2-microsecond, 3-nanosecond.
-      blind: 0.5
+      blind: 0.5                                        # 根据机器人尺寸最小可用距离，过滤近场噪声
 
     mapping:
-      imu_en: True
-      extrinsic_est_en: False                           # for aggressive motion, set this variable False
-      imu_time_inte: 0.005                              # = 1 / frequency of IMU
+      imu_en: True                                      #是否使用 IMU 参与建图，False 时系统退化为纯点云里程计。
+      extrinsic_est_en: False                           # for aggressive motion, set this variable False是否在线估计 LiDAR-IMU 外参；激烈运动或外参已标定时保持 False，避免发散。
+      imu_time_inte: 0.005                              # = 1 / frequency of IMU，IMU 与 LiDAR 的时间积分步长，分别约等于各自频率的倒数
       lidar_time_inte: 0.1
-      satu_acc: 4.0                                     # the saturation value of IMU's acceleration. not related to the units
-      satu_gyro: 35.0                                   # the saturation value of IMU's angular velocity. not related to the units
-      acc_norm: 1.0                                     # 1.0 for g as unit, 9.81 for m/s^2 as unit of the IMU's acceleration
-      lidar_meas_cov: 0.01                              # 0.001
-      acc_cov_output: 500.0
-      gyr_cov_output: 1000.0
+      satu_acc: 4.0                                     # the saturation value of IMU's acceleration. not related to the units，IMU 加速度的饱和值，超限测量会被裁剪。
+      satu_gyro: 35.0                                   # the saturation value of IMU's angular velocity. not related to the units，IMU 角速度的饱和值，超限测量会被裁剪。
+      acc_norm: 1.0                                     # 1.0 for g as unit, 9.81 for m/s^2 as unit of the IMU's accelerationIMU 加速度单位换算（1.0=以 g 为单位，9.81=以 m/s²）
+      lidar_meas_cov: 0.01                              # 0.001，LiDAR 量测噪声协方差，值越大表示信任度越低。
+      acc_cov_output: 500.0                             #输出到里程计结果中的过程噪声（加速度、角速度），调大可提升滤波器鲁棒性但会增大抖动。
+      gyr_cov_output: 1000.0                            #输出到里程计结果中的过程噪声（加速度、角速度），调大可提升滤波器鲁棒性但会增大抖动。
       b_acc_cov: 0.0001
-      b_gyr_cov: 0.0001
+      b_gyr_cov: 0.0001                                 #MU 偏置的随机游走协方差，越小表示偏置变化更慢。
       imu_meas_acc_cov: 0.1
-      imu_meas_omg_cov: 0.1
+      imu_meas_omg_cov: 0.1                             #IMU 原始测量噪声协方差。
       gyr_cov_input: 0.1                                # for IMU as input model
-      acc_cov_input: 0.1                                # for IMU as input model
-      plane_thr: 0.1                                    # 0.05, the threshold for plane criteria, the smaller, the flatter a plane
-      match_s: 81.0
-      ivox_grid_resolution: 0.5
-      gravity: [0.0, 0.0, -9.8]                         # gravity to be aligned
-      gravity_init: [0.0, 0.0, -9.8]                    # preknown gravity in the first IMU body frame, use when imu_en is False or start from a non-stationary state
-      extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+      acc_cov_input: 0.1                                # for IMU as input model：仅在 use_imu_as_input=True 时使用的 IMU 预测噪声。
+      plane_thr: 0.1                                    # 0.05, the threshold for plane criteria, the smaller, the flatter a plane，平面拟合残差阈值，越小要求平面越平滑。
+      match_s: 81.0                                     #匹配窗口尺度（单位：体素），影响局部地图搜索范围
+      ivox_grid_resolution: 0.5                         #体素栅格分辨率（米），设得越小局部地图越细致但内存和查找开销增加。
+      gravity: [8.101, 0.317 , -5.505]                         # gravity to be aligned当前坐标系中估计的重力向量，用于姿态校正。
+      gravity_init: [8.101, 0.317 , -5.505]                   # preknown gravity in the first IMU body frame, use when imu_en is False or start from a non-stationary state初始化时的重力向量，IMU 不静止启动时非常关键。
+      extrinsic_T: [ 0.0, 0.0, 0.0 ]
       extrinsic_R: [ 1.0, 0.0, 0.0,
                      0.0, 1.0, 0.0,
-                     0.0, 0.0, 1.0 ]
+                     0.0, 0.0, 1.0 ]                           #LiDAR 相对于 IMU 的平移与旋转外参矩阵，需先线下标定，若 extrinsic_est_en=True 会作为初值。
 
     odometry:
       publish_odometry_without_downsample: True
@@ -84,6 +139,7 @@ point_lio:
       pcd_save_en: False
       interval: -1                                      # how many LiDAR frames saved in each pcd file;
                                                         # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+         # how many LiDAR frames saved in each pcd file;                                               # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
 
 loam_interface:
   ros__parameters:
@@ -91,8 +147,11 @@ loam_interface:
     state_estimation_topic: "aft_mapped_to_init"
     registered_scan_topic: "cloud_registered"
     odom_frame: "odom"
+    # base_frame must match the robot TF tree root used by nav2/slam
     base_frame: "base_footprint"
     lidar_frame: "front_mid360"
+    mode: 0
+    trigger_count: 3
 
 sensor_scan_generation:
   ros__parameters:
@@ -159,14 +218,15 @@ fake_vel_transform:
     input_cmd_vel_topic: "cmd_vel_nav2_result"
     output_cmd_vel_topic: "cmd_vel"
     cmd_spin_topic: "cmd_spin"
-    init_spin_speed: 3.14
+    init_spin_speed: 0.0
 
 small_gicp_relocalization:
   ros__parameters:
     use_sim_time: false
+    enable_registration: false           # initial-only relocalization: after setting initial pose, keep map->odom fixed
     num_threads: 4
     num_neighbors: 20
-    global_leaf_size: 0.15
+    global_leaf_size: 0.1
     registered_leaf_size: 0.05
     max_dist_sq: 3.0
     map_frame: "map"
@@ -174,6 +234,7 @@ small_gicp_relocalization:
     base_frame: "base_footprint"
     robot_base_frame: "gimbal_yaw"
     lidar_frame: "front_mid360"
+    init_pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # [x, y, z, roll, pitch, yaw]
     # The prior_pcd_file does not need to be specified since it going to be set by defaults in launch.
     # prior_pcd_file: ""
 
@@ -207,7 +268,7 @@ slam_toolbox:
     map_frame: map
     base_frame: base_footprint
     scan_topic: obstacle_scan
-    use_map_saver: true
+    use_map_saver: false
     mode: mapping
 
     # if you'd like to immediately start continuing a map at a given pose
@@ -218,16 +279,18 @@ slam_toolbox:
     # map_start_at_dock: true
 
     debug_logging: false
-    throttle_scans: 1
-    scan_queue_size: 10
-    transform_publish_period: 0.0                # if 0 never publishes odometry
+    # Reduce load & avoid message filter queue overflow in container/remote desktop environments
+    throttle_scans: 2
+    scan_queue_size: 50
+    transform_publish_period: 0.02               # publish map->odom at 50 Hz in SLAM mode
     map_update_interval: 0.5
     resolution: 0.05
     min_laser_range: 0.3                         # for rastering images
     max_laser_range: 10.0                         # for rastering images
     minimum_time_interval: 0.2
-    transform_timeout: 0.2
-    tf_buffer_duration: 10.
+    transform_timeout: 0.5
+    # default 10s buffer is often too small when the system is briefly overloaded and messages lag behind TF
+    tf_buffer_duration: 60.
     stack_size_to_use: 40000000                   # program needs a larger stack size to serialize large maps
     enable_interactive_mode: true
 
@@ -272,9 +335,9 @@ bt_navigator:
   ros__parameters:
     use_sim_time: false
     global_frame: map
-    robot_base_frame: gimbal_yaw_fake
+    robot_base_frame: gimbal_yaw_fake  #gimbal_yaw_fake
     odom_topic: odometry
-    bt_loop_duration: 10
+    bt_loop_duration: 25
     default_server_timeout: 100
     wait_for_service_timeout: 1000
     default_nav_to_pose_bt_xml: $(find-pkg-share pb2025_nav_bringup)/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
@@ -332,68 +395,113 @@ controller_server:
   ros__parameters:
     use_sim_time: false
     odom_topic: odometry
-    controller_frequency: 20.0
+    verbose: false
+    # Raise control loop for high-speed tracking; keeps command update dense at ~2m/s.
+    controller_frequency: 30.0
     min_x_velocity_threshold: 0.001
-    min_y_velocity_threshold: 0.5
+    min_y_velocity_threshold: 0.001
     min_theta_velocity_threshold: 0.001
-    failure_tolerance: 0.3
+    failure_tolerance: 0.8
     progress_checker_plugins: ["progress_checker"]
     goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
-      required_movement_radius: 0.5
-      movement_time_allowance: 10.0
+      required_movement_radius: 0.2
+      movement_time_allowance: 20.0
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.15
-      yaw_goal_tolerance: 6.28
+      xy_goal_tolerance: 0.20
+      yaw_goal_tolerance: 0.35
     FollowPath:
-      plugin: "pb_omni_pid_pursuit_controller::OmniPidPursuitController"
-      translation_kp: 3.0
-      translation_ki: 0.1
-      translation_kd: 0.3
-      enable_rotation: false
-      rotation_kp: 3.0
-      rotation_ki: 0.1
-      rotation_kd: 0.3
+      plugin: "nav2_mppi_controller::MPPIController"
+      motion_model: "Omni"
+      time_steps: 36
+      model_dt: 0.05
+      batch_size: 1400
+      iteration_count: 1
+      temperature: 0.35
+      gamma: 0.020
+      prune_distance: 2.8
       transform_tolerance: 0.1
-      min_max_sum_error: 1.0
-      lookahead_dist: 2.0
-      use_velocity_scaled_lookahead_dist: true
-      lookahead_time: 1.0
-      min_lookahead_dist: 0.5
-      max_lookahead_dist: 1.0
-      use_interpolation: false
-      use_rotate_to_heading: false
-      use_rotate_to_heading_treshold: 0.1
-      min_approach_linear_velocity: 0.5
-      approach_velocity_scaling_dist: 1.0
-      v_linear_min: -2.5
-      v_linear_max: 2.5
-      v_angular_min: -3.0
-      v_angular_max: 3.0
-      curvature_min: 0.4                                # 低曲率阈值，低于此值不减速。
-      curvature_max: 0.7                                # 高曲率阈值，高于此值大幅减速。
-      reduction_ratio_at_high_curvature: 0.5            # 高曲率时的速度降低比例。 0.5 (即减速 50%)
-      curvature_forward_dist: 0.7                       # 前向距离，用于曲率计算
-      curvature_backward_dist: 0.3                      # 后向距离，用于曲率计算
-      max_velocity_scaling_factor_rate: 0.9             # 速度缩放因子的最大变化率
+      visualize: false
+      reset_period: 1.0
+      regenerate_noises: false
+      vx_max: 2.1
+      vx_min: -1.2
+      vy_max: 2.0
+      wz_max: 2.2
+      ax_max: 4.0
+      ax_min: -4.5
+      ay_max: 4.0
+      ay_min: -4.5
+      az_max: 3.5
+      vx_std: 0.20
+      vy_std: 0.16
+      wz_std: 0.12
+      critics: ["ConstraintCritic", "CostCritic", "ObstaclesCritic", "GoalCritic", "GoalAngleCritic", "PathAlignCritic", "PathFollowCritic", "PathAngleCritic", "VelocityDeadbandCritic"]
+      ConstraintCritic:
+        cost_weight: 4.0
+      CostCritic:
+        cost_weight: 3.5
+        critical_cost: 300.0
+        consider_footprint: true
+        collision_cost: 1000000.0
+        near_goal_distance: 0.8
+        inflation_layer_name: "inflation_layer"
+      ObstaclesCritic:
+        repulsion_weight: 2.6
+        critical_weight: 22.0
+        consider_footprint: true
+        collision_cost: 10000.0
+        collision_margin_distance: 0.22
+        near_goal_distance: 0.5
+        cost_scaling_factor: 6.5
+        inflation_radius: 0.45
+      GoalCritic:
+        cost_weight: 5.0
+        threshold_to_consider: 0.7
+      GoalAngleCritic:
+        cost_weight: 0.25
+        threshold_to_consider: 0.2
+      PathAlignCritic:
+        cost_weight: 9.0
+        threshold_to_consider: 0.9
+        max_path_occupancy_ratio: 0.05
+        offset_from_furthest: 12
+        trajectory_point_step: 4
+        use_path_orientations: false
+      PathFollowCritic:
+        cost_weight: 11.0
+        threshold_to_consider: 1.3
+        offset_from_furthest: 4
+      PathAngleCritic:
+        cost_weight: 2.0
+        threshold_to_consider: 0.7
+        offset_from_furthest: 4
+        max_angle_to_furthest: 0.8
+        mode: 0
+      VelocityDeadbandCritic:
+        cost_weight: 30.0
+        deadband_velocities: [0.08, 0.08, 0.04]
 
 local_costmap:
   local_costmap:
     ros__parameters:
-      use_sim_time: true
-      update_frequency: 10.0
-      publish_frequency: 5.0
+      # Reality (real robot) should not use sim time unless you publish /clock.
+      # Using sim time without /clock can cause timestamp/TF cache issues and
+      # intermittent MessageFilter drops that look like "localization jitter".
+      use_sim_time: false
+      update_frequency: 15.0
+      publish_frequency: 10.0
       global_frame: odom
-      robot_base_frame: gimbal_yaw_fake
+      robot_base_frame: gimbal_yaw_fake  #gimbal_yaw_fake
       rolling_window: true
       width: 5
       height: 5
       resolution: 0.05
-      robot_radius: 0.2
+      robot_radius: 0.3
       plugins: ["static_layer", "intensity_voxel_layer", "inflation_layer"]
       intensity_voxel_layer:
         plugin: pb_nav2_costmap_2d::IntensityVoxelLayer
@@ -417,6 +525,7 @@ local_costmap:
           # '<robot_namespace>' keyword shall be replaced with 'namespace' where user defined.
           # It doesn't need to start with '/'
           topic: <robot_namespace>/terrain_map
+          sensor_frame: front_mid360
           min_obstacle_height: 0.0
           max_obstacle_height: 2.0
           obstacle_max_range: 5.0
@@ -427,18 +536,19 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
-        inflation_radius: 0.7
+        inflation_radius: 0.4
       always_send_full_costmap: False
 
 global_costmap:
   global_costmap:
     ros__parameters:
-      use_sim_time: true
-      update_frequency: 5.0
-      publish_frequency: 2.0
+      # Reality (real robot) should not use sim time unless you publish /clock.
+      use_sim_time: false
+      update_frequency: 10.0
+      publish_frequency: 3.0
       global_frame: map
-      robot_base_frame: gimbal_yaw_fake
-      robot_radius: 0.2
+      robot_base_frame: gimbal_yaw_fake  #gimbal_yaw_fake
+      robot_radius: 0.3
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "intensity_voxel_layer", "inflation_layer"]
@@ -464,6 +574,7 @@ global_costmap:
           # '<robot_namespace>' keyword shall be replaced with 'namespace' where user defined.
           # It doesn't need to start with '/'
           topic: <robot_namespace>/terrain_map_ext
+          sensor_frame: front_mid360
           min_obstacle_height: 0.0
           max_obstacle_height: 2.0
           obstacle_max_range: 10.0
@@ -474,7 +585,7 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
-        inflation_radius: 0.7
+        inflation_radius: 0.4
       always_send_full_costmap: False
 
 # The yaml_filename does not need to be specified since it going to be set by defaults in launch.
@@ -495,39 +606,26 @@ map_saver:
 planner_server:
   ros__parameters:
     use_sim_time: false
-    expected_planner_frequency: 10.0
+    expected_planner_frequency: 15.0
     planner_plugins: ["GridBased"]
     GridBased:
-      plugin: "nav2_smac_planner/SmacPlannerHybrid"
-      tolerance: 0.5                      # 如果无法到达精确位置的规划容差，单位：米
-      allow_unknown: true                 # 允许在未知空间中行驶
-      downsample_costmap: false           # 是否对地图进行下采样
-      downsampling_factor: 1              # 代价地图层分辨率的倍数 (e.g. 2 on a 5cm costmap would be 10cm)
-      max_iterations: 1000000             # 搜索的最大总迭代次数（如果无法到达），设置为-1以禁用
-      max_on_approach_iterations: 1000    # 一旦在容差范围内，尝试到达目标的最大迭代次数
-      max_planning_time: 3.5              # 规划、平滑和上采样的最大时间（秒）。将根据规划后的剩余时间缩放最大平滑和上采样时间。
-      cost_travel_multiplier: 2.0         # For 2D: 应用于搜索的代价乘数，以避开高代价区域。较大的值将更精确地放置在通道的中心（如果存在非“FREE”代价势场），但计算时间稍长。为了优化速度，1.0是合理的值。合理的折衷值是2.0。0.0的值有效地禁用避开障碍物的功能，像一个简单的二进制搜索A*。
-      motion_model_for_search: "DUBIN"    # For Hybrid Dubin, Redds-Shepp
-      angle_quantization_bins: 64         # For Hybrid nodes: 搜索的角度桶数，对于2D节点必须为1（无角度搜索）
-      analytic_expansion_ratio: 3.5       # For Hybrid/Lattice nodes: 在搜索过程中尝试解析扩展的比例，用于最终接近。
-      analytic_expansion_max_length: 3.0  # For Hybrid/Lattice nodes: 解析扩展被认为有效的最大长度，以防止不安全的捷径（单位：米）。这应该与最小转弯半径成比例，不应小于最小半径的4-5倍。
-      minimum_turning_radius: 0.05        # For Hybrid/Lattice nodes: 路径/车辆的最小转弯半径，单位：米
-      retrospective_penalty: 0.025        # For Hybrid/Lattice nodes: 优先考虑路径上较晚的机动而不是较早的机动。节省搜索时间，因为较早的节点不会被扩展，直到有必要。必须 >= 0.0且 <= 1.0
-      reverse_penalty: 1.0                # For Reeds-Shepp model: 应用于倒车的惩罚，必须 >= 1
-      change_penalty: 0.0                 # For Hybrid nodes: 应用于改变方向的惩罚，必须 >= 0
-      non_straight_penalty: 1.20          # For Hybrid nodes: 应用于非直线运动的惩罚，必须 >= 1
-      cost_penalty: 2.0                   # For Hybrid nodes: 在将更高代价区域添加到障碍物地图动态规划距离扩展启发式时应用的惩罚。这将驱动机器人更靠近通道的中心。1.3 - 3.5 之间的值是合理的。
-      rotation_penalty: 5.0               # For Lattice node: 仅在使用包含原地旋转原语的最小控制集时应用于纯原地旋转命令的惩罚。除非严格必要用于避开障碍物，否则应始终设置足够高的权重，以避免此操作，否则可能会在路径中频繁出现不连续的情况，要求机器人原地旋转以节省路径距离。
-      lookup_table_size: 20.0             # For Hybrid nodes: 缓存的dubin/reeds-sheep距离窗口的大小，单位：米。
-      cache_obstacle_heuristic: True      # For Hybrid nodes: 在同一目标位置的后续重新规划之间缓存障碍物地图动态规划距离扩展启发式。如果代价地图基本静态，则显著加快重新规划性能（40倍）。
-      allow_reverse_expansion: False      # For Lattice node: 是否在前向原语或反向扩展状态格子图中扩展，将使每一步的分支因子加倍。
-      smooth_path: True                   # For Lattice/Hybrid nodes: 是否平滑路径，对于2D节点始终为 true。
-      smoother:
-        max_iterations: 1000
-        w_smooth: 0.3
-        w_data: 0.2
-        tolerance: 1.0e-10
-        do_refinement: true
+      plugin: "nav2_theta_star_planner/ThetaStarPlanner"
+      how_many_corners: 8
+      w_euc_cost: 1.0
+      w_traversal_cost: 10.0
+      w_heuristic_cost: 1.0
+
+# planner_server:
+#   ros__parameters:
+#     expected_planner_frequency: 20.0
+#     use_sim_time: True
+#     planner_plugins: ["GridBased"]
+#     GridBased:
+#       plugin: "nav2_theta_star_planner/ThetaStarPlanner" # In Iron and older versions, "/" was used instead of "::"
+#       how_many_corners: 8
+#       w_euc_cost: 1.0
+#       w_traversal_cost: 10.0
+#       w_heuristic_cost: 1.0
 
 smoother_server:
   ros__parameters:
@@ -551,7 +649,7 @@ behavior_server:
     spin:
       plugin: "nav2_behaviors/Spin"
     backup:
-      plugin: "pb_nav2_behaviors/BackUpFreeSpace"
+      plugin: "pb_nav2_behaviors/BackUpTwzFree"
     drive_on_heading:
       plugin: "nav2_behaviors/DriveOnHeading"
     wait:
@@ -560,16 +658,19 @@ behavior_server:
       plugin: "nav2_behaviors/AssistedTeleop"
     local_frame: odom
     global_frame: map
-    robot_base_frame: gimbal_yaw_fake
+    robot_base_frame: gimbal_yaw_fake   #gimbal_yaw_fake
     transform_tolerance: 0.1
     simulate_ahead_time: 2.0
     max_rotational_vel: 1.0
     min_rotational_vel: 0.4
     rotational_acc_lim: 3.2
-    # params for pb_nav2_behaviors/BackUpFreeSpace
+    # params for pb_nav2_behaviors/BackUpTwzFree
     service_name: "global_costmap/get_costmap"
+    robot_radius: 0.3
     max_radius: 2.0
-    visualize: false
+    free_threshold: 5
+    cost_threshold: 0.1
+    visualization: false
 
 waypoint_follower:
   ros__parameters:
@@ -585,13 +686,13 @@ waypoint_follower:
 velocity_smoother:
   ros__parameters:
     use_sim_time: false
-    smoothing_frequency: 20.0
+    smoothing_frequency: 30.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [2.5, 2.5, 3.0]
-    min_velocity: [-2.5, -2.5, -3.0]
-    max_accel: [4.5, 4.5, 5.0]
-    max_decel: [-4.5, -4.5, -5.0]
+    max_velocity: [1.8, 1.8, 2.5]
+    min_velocity: [-1.0, -1.0, -2.5]
+    max_accel: [3.5, 3.5, 4.0]
+    max_decel: [-5.0, -5.0, -5.0]
     odom_topic: "odometry"
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]

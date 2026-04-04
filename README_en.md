@@ -112,7 +112,7 @@ cd ~/ros_ws
 ```
 
 ```bash
-git clone --recursive https://github.com/SMBU-PolarBear-Robotics-Team/pb2025_sentry_nav.git src/pb2025_sentry_nav
+git clone --recursive https://github.com/SMBU-PolarBear-Robotics-Team/pb2025_sentry_nav.git src/navigation/pb2025_sentry_nav
 ```
 
 Download prior point cloud:

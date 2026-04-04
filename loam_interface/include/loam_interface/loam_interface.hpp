@@ -22,6 +22,7 @@
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
+#include "tf2_ros/static_transform_broadcaster.h" 
 
 namespace loam_interface
 {
@@ -53,6 +54,14 @@ private:
 
   bool base_frame_to_lidar_initialized_;
   tf2::Transform tf_odom_to_lidar_odom_;
+
+// int  odom_callback_counter_=0;
+// int  trigger_count_;
+// int  mode_;
+
+// bool map_to_odom_published_;
+// tf2::Transform tf_map_to_odom_; 
+// std::unique_ptr<tf2_ros::StaticTransformBroadcaster> static_tf_broadcaster_;
 };
 
 }  // namespace loam_interface

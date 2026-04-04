@@ -16,7 +16,7 @@
 
 #include "tf2/utils.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
-
+using namespace std::chrono_literals;
 namespace fake_vel_transform
 {
 
@@ -45,6 +45,9 @@ FakeVelTransform::FakeVelTransform(const rclcpp::NodeOptions & options)
   this->get_parameter("input_cmd_vel_topic", input_cmd_vel_topic_);
   this->get_parameter("output_cmd_vel_topic", output_cmd_vel_topic_);
   this->get_parameter("init_spin_speed", spin_speed_);
+
+  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
   tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
 
@@ -142,6 +145,23 @@ void FakeVelTransform::publishTransform()
   q.setRPY(0, 0, -current_robot_base_angle_);
   t.transform.rotation = tf2::toMsg(q);
   tf_broadcaster_->sendTransform(t);
+
+  // geometry_msgs::msg::TransformStamped car_transform;
+  // try {
+  //     car_transform = tf_buffer_->lookupTransform("odom", "chassis", rclcpp::Time(0), rclcpp::Duration(1s));
+  // } catch (tf2::TransformException& ex) {
+  //     RCLCPP_ERROR(this->get_logger(), "TF error: %s", ex.what());
+  //     return;
+  // }
+
+  // // 将四元数转换为欧拉角，获取yaw值（弧度制）
+  // tf2::Quaternion s(car_transform.transform.rotation.x, car_transform.transform.rotation.y, 
+  //                  car_transform.transform.rotation.z, car_transform.transform.rotation.w);
+  // tf2::Matrix3x3 m(s);
+  // double roll, pitch, yaw;
+  // m.getRPY(roll, pitch, yaw);
+  // chassis_yaw=yaw;
+  //RCLCPP_INFO(this->get_logger(), "Published c yaw: %.2f radians", yaw);
 }
 
 geometry_msgs::msg::Twist FakeVelTransform::transformVelocity(
@@ -151,6 +171,8 @@ geometry_msgs::msg::Twist FakeVelTransform::transformVelocity(
   aft_tf_vel.angular.z = twist->angular.z + spin_speed_;
   aft_tf_vel.linear.x = twist->linear.x * cos(yaw_diff) + twist->linear.y * sin(yaw_diff);
   aft_tf_vel.linear.y = -twist->linear.x * sin(yaw_diff) + twist->linear.y * cos(yaw_diff);
+  // aft_tf_vel.linear.x = twist->linear.x * cos(chassis_yaw) + twist->linear.y * sin(chassis_yaw);
+  // aft_tf_vel.linear.y = -twist->linear.x * sin(chassis_yaw) + twist->linear.y * cos(chassis_yaw);
   return aft_tf_vel;
 }
 

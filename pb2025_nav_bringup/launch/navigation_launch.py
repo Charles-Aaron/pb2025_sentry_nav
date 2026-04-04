@@ -309,7 +309,7 @@ def generate_launch_description():
                 name="behavior_server",
                 parameters=[configured_params],
                 remappings=[
-                    ("cmd_vel", "cmd_vel_nav2_result"),  # remap output
+                    ("cmd_vel", "cmd_vel_nav2_result"),  # remap output cmd_vel_nav2_result
                 ],
             ),
             ComposableNode(
@@ -331,7 +331,7 @@ def generate_launch_description():
                 parameters=[configured_params],
                 remappings=[
                     ("cmd_vel", "cmd_vel_controller"),  # remap input
-                    ("cmd_vel_smoothed", "cmd_vel_nav2_result"),  # remap output
+                    ("cmd_vel_smoothed", "cmd_vel_nav2_result"),  # remap output cmd_vel_nav2_result
                 ],
             ),
             ComposableNode(

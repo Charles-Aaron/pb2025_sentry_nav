@@ -14,8 +14,8 @@
 
 #include "sensor_scan_generation/sensor_scan_generation.hpp"
 
-#include "pcl_ros/transforms.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+#include "tf2_sensor_msgs/tf2_sensor_msgs.hpp"
 
 namespace sensor_scan_generation
 {
@@ -49,8 +49,8 @@ SensorScanGenerationNode::SensorScanGenerationNode(const rclcpp::NodeOptions & o
     RMW_QOS_LIVELINESS_LEASE_DURATION_DEFAULT,
     false};
 
-  odometry_sub_.subscribe(this, "lidar_odometry", qos_profile);
-  laser_cloud_sub_.subscribe(this, "registered_scan", qos_profile);
+  odometry_sub_.subscribe(this, "lidar_odometry", qos_profile);//lidar_odometry
+  laser_cloud_sub_.subscribe(this, "registered_scan", qos_profile);//registered_scan
 
   sync_ = std::make_unique<message_filters::Synchronizer<SyncPolicy>>(
     SyncPolicy(100), odometry_sub_, laser_cloud_sub_);
@@ -81,8 +81,14 @@ void SensorScanGenerationNode::laserCloudAndOdometryHandler(
     tf_odom_to_robot_base, odometry_msg->header.frame_id, robot_base_frame_, pcd_msg->header.stamp);
 
   sensor_msgs::msg::PointCloud2 out;
-  pcl_ros::transformPointCloud(lidar_frame_, tf_odom_to_lidar.inverse(), *pcd_msg, out);
+  geometry_msgs::msg::TransformStamped transform_stamped;
+  transform_stamped.header.stamp = pcd_msg->header.stamp;
+  transform_stamped.header.frame_id = lidar_frame_;
+  transform_stamped.child_frame_id = pcd_msg->header.frame_id;
+  transform_stamped.transform = tf2::toMsg(tf_odom_to_lidar.inverse());
+  tf2::doTransform(*pcd_msg, out, transform_stamped);
   pub_laser_cloud_->publish(out);
+  // pub_laser_cloud_->publish(*pcd_msg);
 }
 
 tf2::Transform SensorScanGenerationNode::getTransform(

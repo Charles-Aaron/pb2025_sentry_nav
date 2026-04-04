@@ -14,6 +14,8 @@
 //
 // Original work based on sensor_scan_generation package by Hongbiao Zhu.
 
+#include <cstdlib>
+#include <exception>
 #include <math.h>
 #include <queue>
 
@@ -238,7 +240,8 @@ int main(int argc, char **argv) {
   std::vector<int> pointIdxNKNSearch;
   std::vector<float> pointNKNSquaredDistance;
 
-  rclcpp::Rate rate(100);
+  // 30Hz 轮询，与 terrain_analysis 一致，减轻 CPU
+  rclcpp::Rate rate(30);
   bool status = rclcpp::ok();
   while (status) {
     rclcpp::spin_some(nh);
@@ -567,5 +570,15 @@ int main(int argc, char **argv) {
     rate.sleep();
   }
 
-  return 0;
+  try {
+    nh.reset();
+  } catch (const std::exception &) {
+    // Ignore: context may already be invalid after SIGINT
+  }
+  try {
+    rclcpp::shutdown();
+  } catch (const std::exception &) {
+  }
+  // 直接 exit，避免栈展开时 rclcpp::Rate 析构在 rcl 已 shutdown 后创建 guard condition 导致 abort(-6)
+  std::exit(0);
 }
