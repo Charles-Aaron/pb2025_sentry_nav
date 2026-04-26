@@ -44,6 +44,8 @@ def generate_launch_description():
     namespace = LaunchConfiguration("namespace", default="red_standard_robot1")
     use_rviz = LaunchConfiguration("use_rviz", default="True")
     use_light_rviz = LaunchConfiguration("use_light_rviz", default="False")
+    use_gui = LaunchConfiguration("use_gui", default="True")
+    gui_delay = LaunchConfiguration("gui_delay", default="15.0")
 
     declare_world_cmd = DeclareLaunchArgument(
         "world",
@@ -70,10 +72,24 @@ def generate_launch_description():
         default_value="False",
         description="Use lightweight RViz config to reduce lag (fewer displays, 10Hz).",
     )
+    declare_use_gui_cmd = DeclareLaunchArgument(
+        "use_gui",
+        default_value="True",
+        description="Whether to start Gazebo GUI window",
+    )
+    declare_gui_delay_cmd = DeclareLaunchArgument(
+        "gui_delay",
+        default_value="15.0",
+        description="Delay (seconds) before starting Gazebo GUI",
+    )
 
     # 1) Gazebo 仿真世界 + 机器人 spawn + 裁判系统
     bringup_sim_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(sim_launch_dir, "bringup_sim.launch.py")),
+        launch_arguments={
+            "use_gui": use_gui,
+            "gui_delay": gui_delay,
+        }.items(),
     )
 
     # 2) 导航栈 + RViz + 手柄
@@ -94,6 +110,8 @@ def generate_launch_description():
     ld.add_action(declare_namespace_cmd)
     ld.add_action(declare_use_rviz_cmd)
     ld.add_action(declare_use_light_rviz_cmd)
+    ld.add_action(declare_use_gui_cmd)
+    ld.add_action(declare_gui_delay_cmd)
     ld.add_action(bringup_sim_cmd)
     ld.add_action(nav_sim_cmd)
     return ld

@@ -20,5 +20,6 @@ ament_auto_package(
   pcd
   config
   behavior_trees
+  scripts
   rviz
 )

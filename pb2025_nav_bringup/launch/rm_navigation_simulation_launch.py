@@ -117,8 +117,8 @@ def generate_launch_description():
 
     declare_use_composition_cmd = DeclareLaunchArgument(
         "use_composition",
-        default_value="True",
-        description="Whether to use composed bringup",
+        default_value="False",
+        description="Whether to use composed bringup (False is more robust in this workspace)",
     )
 
     declare_use_respawn_cmd = DeclareLaunchArgument(
@@ -156,7 +156,11 @@ def generate_launch_description():
 
     rviz_cmd_default = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(launch_dir, "rviz_launch.py")),
-        condition=IfCondition(PythonExpression([use_rviz, " == 'True' and ", use_light_rviz, " != 'true'"])),
+        condition=IfCondition(
+            PythonExpression([
+                "'", use_rviz, "' == 'True' and '", use_light_rviz, "' != 'true'"
+            ])
+        ),
         launch_arguments={
             "namespace": namespace,
             "use_sim_time": use_sim_time,

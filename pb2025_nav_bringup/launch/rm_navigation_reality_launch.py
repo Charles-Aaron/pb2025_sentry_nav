@@ -53,6 +53,7 @@ def generate_launch_description():
     use_web_adapter = LaunchConfiguration("use_web_adapter")
     use_rosbridge = LaunchConfiguration("use_rosbridge")
     rosbridge_port = LaunchConfiguration("rosbridge_port")
+    lio_backend = LaunchConfiguration("lio_backend")
 
     # Declare the launch arguments
     declare_namespace_cmd = DeclareLaunchArgument(
@@ -102,7 +103,7 @@ def generate_launch_description():
     declare_params_file_cmd = DeclareLaunchArgument(
         "params_file",
         default_value=os.path.join(
-            bringup_dir, "config", "reality", "nav2_params.yaml"
+            bringup_dir, "config", "reality", "nav2_params_mppi.yaml"
         ),
         description="Full path to the ROS2 parameters file to use for all launched nodes",
     )
@@ -151,6 +152,12 @@ def generate_launch_description():
         "use_rosbridge",
         default_value="True",
         description="Whether to start rosbridge websocket server",
+    )
+
+    declare_lio_backend_cmd = DeclareLaunchArgument(
+        "lio_backend",
+        default_value="small_point_lio",
+        description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
     )
 
     declare_rosbridge_port_cmd = DeclareLaunchArgument(
@@ -212,6 +219,7 @@ def generate_launch_description():
             "autostart": autostart,
             "use_composition": use_composition,
             "use_respawn": use_respawn,
+            "lio_backend": lio_backend,
         }.items(),
     )
 
@@ -278,6 +286,7 @@ def generate_launch_description():
     ld.add_action(declare_use_web_adapter_cmd)
     ld.add_action(declare_use_rosbridge_cmd)
     ld.add_action(declare_rosbridge_port_cmd)
+    ld.add_action(declare_lio_backend_cmd)
 
     # Add the actions to launch all of the navigation nodes
     # ld.add_action(start_robot_state_publisher_cmd)

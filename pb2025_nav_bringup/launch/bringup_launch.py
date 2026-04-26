@@ -50,6 +50,7 @@ def generate_launch_description():
     use_composition = LaunchConfiguration("use_composition")
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
+    lio_backend = LaunchConfiguration("lio_backend")
 
     # Create our own temporary YAML files that include substitutions
     param_substitutions = {"use_sim_time": use_sim_time, "yaml_filename": map_yaml_file}
@@ -136,6 +137,12 @@ def generate_launch_description():
         "log_level", default_value="info", description="log level"
     )
 
+    declare_lio_backend_cmd = DeclareLaunchArgument(
+        "lio_backend",
+        default_value="small_point_lio",
+        description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
+    )
+
     # Specify the actions
     bringup_cmd_group = GroupAction(
         [
@@ -162,6 +169,7 @@ def generate_launch_description():
                     "autostart": autostart,
                     "use_respawn": use_respawn,
                     "params_file": params_file,
+                    "lio_backend": lio_backend,
                 }.items(),
             ),
             IncludeLaunchDescription(
@@ -179,6 +187,7 @@ def generate_launch_description():
                     "use_composition": use_composition,
                     "use_respawn": use_respawn,
                     "container_name": "nav2_container",
+                    "lio_backend": lio_backend,
                 }.items(),
             ),
             IncludeLaunchDescription(
@@ -216,6 +225,7 @@ def generate_launch_description():
     ld.add_action(declare_use_composition_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_lio_backend_cmd)
 
     # Add the actions to launch all of the navigation nodes
     ld.add_action(bringup_cmd_group)

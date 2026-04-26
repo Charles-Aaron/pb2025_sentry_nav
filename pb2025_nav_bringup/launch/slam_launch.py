@@ -18,10 +18,11 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration
+from launch.conditions import IfCondition, LaunchConfigurationEquals
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
+from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import RewrittenYaml
 
 
@@ -37,6 +38,10 @@ def generate_launch_description():
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
     publish_static_map_to_odom = LaunchConfiguration("publish_static_map_to_odom")
+    lio_backend = LaunchConfiguration("lio_backend")
+    plain_slam_config_dir = PathJoinSubstitution(
+        [FindPackageShare("plain_slam_ros2"), "config"]
+    )
 
     # Variables
     lifecycle_nodes = ["map_saver"]
@@ -94,6 +99,12 @@ def generate_launch_description():
             "Whether to publish a static map->odom transform. "
             "Keep False when slam_toolbox is publishing map->odom dynamically."
         ),
+    )
+
+    declare_lio_backend_cmd = DeclareLaunchArgument(
+        "lio_backend",
+        default_value="small_point_lio",
+        description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
     )
 
     start_map_saver_server_cmd = Node(
@@ -168,6 +179,7 @@ def generate_launch_description():
     # )
 
     start_point_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "point_lio"),
         package="point_lio",
         executable="pointlio_mapping",
         name="point_lio",
@@ -181,31 +193,67 @@ def generate_launch_description():
         ],
         arguments=["--ros-args", "--log-level", log_level],
     )
-    
-    # start_point_lio_node = Node(
-    #     package="fast_lio",
-    #     executable="fastlio_mapping",
-    #     name="fast_lio",
-    #     output="screen",
-    #     respawn=use_respawn,
-    #     respawn_delay=2.0,
-    #      remappings=[
-    #         ('/tf', 'tf'),
-    #         # ('/tf_static', 'tf_static'),
-    #         ('/Odometry', 'aft_mapped_to_init'),
-    #         ('/cloud_registered', 'cloud_registered'),
-    #         ('/cloud_effected', 'cloud_effected'),
-    #         ('/cloud_registered_body', 'cloud_registered_body'),
-    #         ('/parameter_events', 'parameter_events'),
-    #         ('/path', 'path'),
-    #     ],
-    #     parameters=[
-    #         configured_params,
-    #         {"prior_pcd.enable": False},
-    #         {"pcd_save.pcd_save_en": True},
-    #     ],
-    #     arguments=["--ros-args", "--log-level", log_level],
-    # )
+
+    start_small_point_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "small_point_lio"),
+        package="small_point_lio",
+        executable="small_point_lio_node",
+        name="small_point_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        parameters=[configured_params, {"save_pcd": True}],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_plain_slam_ros2_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "plain_slam_ros2"),
+        package="plain_slam_ros2",
+        executable="lio_3d_node",
+        name="plain_slam_ros2",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        parameters=[configured_params, {"param_files_dir": plain_slam_config_dir}],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_fast_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "fast_lio"),
+        package="fast_lio",
+        executable="fastlio_mapping",
+        name="fast_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        remappings=[
+            ("/Odometry", "aft_mapped_to_init"),
+            ("/cloud_registered", "cloud_registered"),
+            ("/cloud_effected", "cloud_effected"),
+            ("/cloud_registered_body", "cloud_registered_body"),
+            ("/path", "path"),
+            ("/location_map", "location_map"),
+            ("/Laser_map", "Laser_map"),
+        ],
+        parameters=[configured_params, {"pcd_save.pcd_save_en": True}],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_faster_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "faster_lio"),
+        package="faster_lio",
+        executable="run_mapping_online",
+        name="faster_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        remappings=[
+            ("Odometry", "aft_mapped_to_init"),
+            ("cloud_registered_effect_world", "cloud_effected"),
+        ],
+        parameters=[configured_params, {"pcd_save.pcd_save_en": True}],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
 
     start_static_transform_node = Node(
         package="tf2_ros",
@@ -243,6 +291,7 @@ def generate_launch_description():
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
     ld.add_action(declare_publish_static_map_to_odom_cmd)
+    ld.add_action(declare_lio_backend_cmd)
 
     # Running Map Saver Server
     ld.add_action(start_map_saver_server_cmd)
@@ -252,6 +301,10 @@ def generate_launch_description():
     ld.add_action(start_sync_slam_toolbox_node)
     # ld.add_action(bringup_imu_complementary_filter_node)
     ld.add_action(start_point_lio_node)
+    ld.add_action(start_small_point_lio_node)
+    ld.add_action(start_plain_slam_ros2_node)
+    ld.add_action(start_fast_lio_node)
+    ld.add_action(start_faster_lio_node)
     ld.add_action(start_static_transform_node)
 
     return ld

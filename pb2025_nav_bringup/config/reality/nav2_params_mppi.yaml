@@ -10,61 +10,107 @@ livox_ros_driver2:
     cmdline_input_bd_code: livox0000000001
     lvx_file_path: ""
 
-# fast_lio:
-#   ros__parameters:
-#         feature_extract_enable: false
-#         point_filter_num: 3
-#         max_iteration: 3
-#         filter_size_surf: 0.3
-#         filter_size_map: 0.3
-#         cube_side_length: 1000.0
-#         runtime_pos_log_enable: false
-#         map_file_path: "/home/nuc/rm_2025/src/pb2025_sentry_nav/FAST_LIO/PCD/blue.pcd"
+fast_lio:
+  ros__parameters:
+    feature_extract_enable: false
+    point_filter_num: 3
+    max_iteration: 3
+    filter_size_surf: 0.2
+    filter_size_map: 0.5
+    cube_side_length: 1000.0
+    runtime_pos_log_enable: false
+    map_file_path: ""
 
-#         common:
-#             lid_topic:  "/livox/lidar"
-#             imu_topic:  "/livox/imu"
-#             time_sync_en: false         # ONLY turn on when external time synchronization is really not possible
-#             time_offset_lidar_to_imu: 0.0 # Time offset between lidar and IMU calibrated by other algorithms, e.g. LI-Init (can be found in README).
-#                                         # This param will take effect no matter what time_sync_en is. So if the time offset is not known exactly, please set as 0.0
+    common:
+      lid_topic: "livox/lidar"
+      imu_topic: "livox/imu"
+      time_sync_en: false
+      time_offset_lidar_to_imu: 0.0
 
-#         preprocess:
-#             lidar_type: 1                # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR, 4 for any other pointcloud input
-#             scan_line:  4
-#             blind: 0.5
-#             timestamp_unit: 3
-#             scan_rate: 10
-#             running_mode: 1              # 0 for mapping, 1 for location
-#             map_path: "/home/nuc/rm_2025/src/pb2025_sentry_nav/FAST_LIO/PCD/blue.pcd"
-#             init_T: [ 0.0, 0.0, 0.0]
-#             init_rpy: [0.0, 0.0, 0.0]          # (°/s)
+    preprocess:
+      lidar_type: 1
+      scan_line: 4
+      blind: 0.5
+      timestamp_unit: 3
+      scan_rate: 10
+      running_mode: 0
+      map_path: "/PCD/scans.pcd"
+      init_T: [ 0.0, 0.0, 0.0 ]
+      init_rpy: [ 0.0, 0.0, 0.0 ]
 
-#         mapping:
-#             acc_cov: 0.1
-#             gyr_cov: 0.1
-#             b_acc_cov: 0.0001
-#             b_gyr_cov: 0.0001
-#             fov_degree:    360.0
-#             det_range:     100.0
-#             extrinsic_est_en:  true      # true: enable the online estimation of IMU-LiDAR extrinsic
-#             extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
-#             extrinsic_R: [ 1., 0., 0.,
-#                             0., 1., 0.,
-#                             0., 0., 1.]
+    mapping:
+      acc_cov: 0.1
+      gyr_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      fov_degree: 360.0
+      det_range: 100.0
+      extrinsic_est_en: false
+      extrinsic_T: [ 0.0, 0.0, 0.0 ]
+      extrinsic_R: [ 1.0, 0.0, 0.0,
+                     0.0, 1.0, 0.0,
+                     0.0, 0.0, 1.0 ]
 
-#         publish:
-#             path_en: true                # true: publish Path
-#             effect_map_en: false         # true: publish Effects
-#             map_en: true                 # true: publish Map cloud
-#             scan_publish_en:  true       # false: close all the point cloud output
-#             dense_publish_en: false      # false: low down the points number in a global-frame point clouds scan.
-#             scan_bodyframe_pub_en: true  # true: output the point cloud scans in IMU-body-frame
+    publish:
+      path_en: false
+      effect_map_en: false
+      map_en: false
+      scan_publish_en: true
+      dense_publish_en: false
+      scan_bodyframe_pub_en: false
 
-#         pcd_save:
-#             pcd_save_en: true
-#             interval: -1                 # how many LiDAR frames saved in each pcd file; 
-                                        # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.                           # how many LiDAR frames saved in each pcd file;
-                                                        # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+    pcd_save:
+      pcd_save_en: false
+      interval: -1
+
+faster_lio:
+  ros__parameters:
+    common:
+      lid_topic: "livox/lidar"
+      imu_topic: "livox/imu"
+      time_sync_en: false
+
+    preprocess:
+      lidar_type: 1
+      scan_line: 4
+      blind: 0.35
+      time_scale: 0.001
+
+    mapping:
+      acc_cov: 0.1
+      gyr_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      fov_degree: 360.0
+      det_range: 20.0
+      extrinsic_est_en: false
+      extrinsic_T: [ 0.0, 0.0, 0.0 ]
+      extrinsic_R: [ 1.0, 0.0, 0.0,
+                     0.0, 1.0, 0.0,
+                     0.0, 0.0, 1.0 ]
+
+    publish:
+      path_publish_en: false
+      scan_publish_en: true
+      scan_effect_pub_en: false
+      dense_publish_en: false
+      scan_bodyframe_pub_en: false
+
+    path_save_en: false
+
+    pcd_save:
+      pcd_save_en: false
+      interval: -1
+
+    feature_extract_enable: false
+    point_filter_num: 3
+    max_iteration: 3
+    filter_size_surf: 0.2
+    filter_size_map: 0.5
+    cube_side_length: 10.0
+    ivox_grid_resolution: 0.5
+    ivox_nearby_type: 18
+    esti_plane_threshold: 0.1
 point_lio:
   ros__parameters:
     use_imu_as_input: False                             # Change to True to use IMU as input of Point-LIO
@@ -97,7 +143,7 @@ point_lio:
       lidar_type: 1                                     # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR
       scan_line: 4
       timestamp_unit: 3                                 # the unit of time/t field in the PointCloud2 rostopic: 0-second, 1-milisecond, 2-microsecond, 3-nanosecond.
-      blind: 0.5                                        # 根据机器人尺寸最小可用距离，过滤近场噪声
+      blind: 0.52                                       # 根据机器人尺寸最小可用距离，过滤近场噪声
 
     mapping:
       imu_en: True                                      #是否使用 IMU 参与建图，False 时系统退化为纯点云里程计。
@@ -119,8 +165,8 @@ point_lio:
       plane_thr: 0.1                                    # 0.05, the threshold for plane criteria, the smaller, the flatter a plane，平面拟合残差阈值，越小要求平面越平滑。
       match_s: 81.0                                     #匹配窗口尺度（单位：体素），影响局部地图搜索范围
       ivox_grid_resolution: 0.5                         #体素栅格分辨率（米），设得越小局部地图越细致但内存和查找开销增加。
-      gravity: [8.101, 0.317 , -5.505]                         # gravity to be aligned当前坐标系中估计的重力向量，用于姿态校正。
-      gravity_init: [8.101, 0.317 , -5.505]                   # preknown gravity in the first IMU body frame, use when imu_en is False or start from a non-stationary state初始化时的重力向量，IMU 不静止启动时非常关键。
+      gravity: [0.0, 0.0, -9.81]                              # gravity to be aligned当前坐标系中估计的重力向量，用于姿态校正。
+      gravity_init: [0.0, 0.0, -9.81]                         # preknown gravity in the first IMU body frame, use when imu_en is False or start from a non-stationary state初始化时的重力向量，IMU 不静止启动时非常关键。
       extrinsic_T: [ 0.0, 0.0, 0.0 ]
       extrinsic_R: [ 1.0, 0.0, 0.0,
                      0.0, 1.0, 0.0,
@@ -140,6 +186,71 @@ point_lio:
       interval: -1                                      # how many LiDAR frames saved in each pcd file;
                                                         # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
          # how many LiDAR frames saved in each pcd file;                                               # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+
+small_point_lio:
+  ros__parameters:
+    lidar_topic: "livox/lidar"
+    imu_topic: "livox/imu"
+    lidar_type: "livox_custom_msg"
+    lidar_frame: "front_mid360"
+    raw_output_mode: True
+    odom_frame: "camera_init"
+    body_frame: "body"
+    odometry_topic: "aft_mapped_to_init"
+    registered_cloud_topic: "cloud_registered"
+    tf_send_en: False
+    save_pcd: False
+
+    point_filter_num: 8
+    min_distance: 0.5
+    max_distance: 1000.0
+    self_filter_box_enabled: True
+    self_filter_box_min: [ -0.72, -0.42, -0.45 ]
+    self_filter_box_max: [ 0.30, 0.42, 0.40 ]
+    space_downsample: True
+    space_downsample_leaf_size: 0.2
+
+    gravity: [ 0.0, 0.0, -9.81 ]
+    fix_gravity_direction: True
+    check_satu: True
+    satu_acc: 4.0
+    satu_gyro: 35.0
+    acc_norm: 1.0
+
+    map_resolution: 0.5
+    init_map_size: 10
+
+    extrinsic_est_en: False
+    extrinsic_T: [ 0.0, 0.0, 0.0 ]
+    extrinsic_R: [ 1.0, 0.0, 0.0,
+                   0.0, 1.0, 0.0,
+                   0.0, 0.0, 1.0 ]
+
+    laser_point_cov: 0.01
+    imu_meas_acc_cov: 0.1
+    imu_meas_omg_cov: 0.1
+    velocity_cov: 20.0
+    acceleration_cov: 500.0
+    omg_cov: 1000.0
+    ba_cov: 0.0001
+    bg_cov: 0.0001
+    plane_threshold: 0.1
+    match_sqaured: 81.0
+
+    publish_odometry_without_downsample: True
+
+plain_slam_ros2:
+  ros__parameters:
+    lidar_type: "livox"
+    use_as_localizer: false
+    pointcloud_topic: "livox/lidar"
+    imu_topic: "livox/imu"
+    odom_frame: "camera_init"
+    compat_output_mode: true
+    compat_odometry_topic: "aft_mapped_to_init"
+    compat_registered_cloud_topic: "cloud_registered"
+    compat_body_frame: "body"
+    broadcast_tf: false
 
 loam_interface:
   ros__parameters:
@@ -182,7 +293,7 @@ terrain_analysis:
     noDataObstacle: False               # treat no data as obstacle
     noDataBlockSkipNum: 0
     minBlockPointNum: 10
-    vehicleHeight: 0.5                  # 小于车辆高度的点才会进行处理
+    vehicleHeight: 0.24                 # 小于车辆高度的点才会进行处理
     voxelPointUpdateThre: 100
     voxelTimeUpdateThre: 1.0
     minRelZ: -1.5                       # min_rel_z 以及 max_rel_z 限制了有效点云点的Z值范围，用于对天花板和地板进行处理
@@ -197,7 +308,7 @@ terrain_analysis_ext:
     clearingDis: 20.0
     useSorting: true
     quantileZ: 0.2
-    vehicleHeight: 1.0
+    vehicleHeight: 0.24
     voxelPointUpdateThre: 100
     voxelTimeUpdateThre: 2.0
     lowerBoundZ: -1.5
@@ -223,6 +334,9 @@ fake_vel_transform:
 small_gicp_relocalization:
   ros__parameters:
     use_sim_time: false
+    enable_registration: false           # after startup relocalization succeeds, keep map->odom fixed and rely on odometry
+    auto_initial_registration: true      # run one automatic GICP relocalization at bringup using init_pose as the initial guess
+    initial_registration_min_points: 1500
     num_threads: 4
     num_neighbors: 20
     global_leaf_size: 0.1
@@ -267,7 +381,7 @@ slam_toolbox:
     map_frame: map
     base_frame: base_footprint
     scan_topic: obstacle_scan
-    use_map_saver: true
+    use_map_saver: false
     mode: mapping
 
     # if you'd like to immediately start continuing a map at a given pose
@@ -281,7 +395,7 @@ slam_toolbox:
     # Reduce load & avoid message filter queue overflow in container/remote desktop environments
     throttle_scans: 2
     scan_queue_size: 50
-    transform_publish_period: 0.0                # if 0 never publishes odometry
+    transform_publish_period: 0.02               # publish map->odom at 50 Hz in SLAM mode
     map_update_interval: 0.5
     resolution: 0.05
     min_laser_range: 0.3                         # for rastering images
@@ -475,8 +589,8 @@ controller_server:
         collision_cost: 10000.0
         collision_margin_distance: 0.05
         near_goal_distance: 0.6
-        cost_scaling_factor: 4.0
-        inflation_radius: 0.55
+        cost_scaling_factor: 6.0
+        inflation_radius: 0.21
 
       GoalCritic:
         enabled: true
@@ -529,6 +643,8 @@ local_costmap:
       height: 5
       resolution: 0.05
       robot_radius: 0.3
+      footprint: "[[0.23, 0.18], [0.23, -0.18], [-0.23, -0.18], [-0.23, 0.18]]"
+      footprint_padding: 0.02
       plugins: ["static_layer", "intensity_voxel_layer", "inflation_layer"]
       intensity_voxel_layer:
         plugin: pb_nav2_costmap_2d::IntensityVoxelLayer
@@ -556,14 +672,14 @@ local_costmap:
           min_obstacle_height: 0.0
           max_obstacle_height: 2.0
           obstacle_max_range: 5.0
-          obstacle_min_range: 0.2
+          obstacle_min_range: 0.25
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 4.0
-        inflation_radius: 0.55
+        cost_scaling_factor: 6.0
+        inflation_radius: 0.21
       always_send_full_costmap: False
 
 global_costmap:
@@ -576,6 +692,8 @@ global_costmap:
       global_frame: map
       robot_base_frame: gimbal_yaw_fake  #gimbal_yaw_fake
       robot_radius: 0.3
+      footprint: "[[0.23, 0.18], [0.23, -0.18], [-0.23, -0.18], [-0.23, 0.18]]"
+      footprint_padding: 0.02
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "intensity_voxel_layer", "inflation_layer"]
@@ -605,14 +723,14 @@ global_costmap:
           min_obstacle_height: 0.0
           max_obstacle_height: 2.0
           obstacle_max_range: 10.0
-          obstacle_min_range: 0.2
+          obstacle_min_range: 0.25
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 4.0
-        inflation_radius: 0.55
+        cost_scaling_factor: 6.0
+        inflation_radius: 0.21
       always_send_full_costmap: False
 
 # The yaml_filename does not need to be specified since it going to be set by defaults in launch.

@@ -18,10 +18,11 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, SetEnvironmentVariable
-from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.conditions import IfCondition, LaunchConfigurationEquals
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import LoadComposableNodes, Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
+from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import RewrittenYaml
 
 
@@ -40,6 +41,13 @@ def generate_launch_description():
     container_name_full = (namespace, "/", container_name)
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
+    lio_backend = LaunchConfiguration("lio_backend")
+    plain_slam_config_dir = PathJoinSubstitution(
+        [FindPackageShare("plain_slam_ros2"), "config"]
+    )
+    non_plain_slam_condition = IfCondition(
+        PythonExpression(["'", lio_backend, "' != 'plain_slam_ros2'"])
+    )
 
     lifecycle_nodes = ["map_server"]
 
@@ -116,7 +124,14 @@ def generate_launch_description():
         "log_level", default_value="info", description="log level"
     )
 
+    declare_lio_backend_cmd = DeclareLaunchArgument(
+        "lio_backend",
+        default_value="small_point_lio",
+        description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
+    )
+
     start_point_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "point_lio"),
         package="point_lio",
         executable="pointlio_mapping",
         name="point_lio",
@@ -130,30 +145,66 @@ def generate_launch_description():
         arguments=["--ros-args", "--log-level", log_level],
     )
 
-    # start_point_lio_node = Node(
-    #     package="fast_lio",
-    #     executable="fastlio_mapping",
-    #     name="fast_lio",
-    #     output="screen",
-    #     respawn=use_respawn,
-    #     respawn_delay=2.0,
-    #      remappings=[
-    #         ('/tf', 'tf'),
-    #         # ('/tf_static', 'tf_static'),
-    #         ('/Odometry', 'aft_mapped_to_init'),
-    #         ('/cloud_registered', 'cloud_registered'),
-    #         ('/cloud_effected', 'cloud_effected'),
-    #         ('/cloud_registered_body', 'cloud_registered_body'),
-    #         ('/parameter_events', 'parameter_events'),
-    #         ('/path', 'path'),
-    #     ],
-    #     parameters=[
-    #         configured_params,
-    #         {"prior_pcd.enable": False},
-    #         {"pcd_save.pcd_save_en": True},
-    #     ],
-    #     arguments=["--ros-args", "--log-level", log_level],
-    # )
+    start_small_point_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "small_point_lio"),
+        package="small_point_lio",
+        executable="small_point_lio_node",
+        name="small_point_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        parameters=[configured_params],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_plain_slam_ros2_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "plain_slam_ros2"),
+        package="plain_slam_ros2",
+        executable="lio_3d_node",
+        name="plain_slam_ros2",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        parameters=[configured_params, {"param_files_dir": plain_slam_config_dir}],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_fast_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "fast_lio"),
+        package="fast_lio",
+        executable="fastlio_mapping",
+        name="fast_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        remappings=[
+            ("/Odometry", "aft_mapped_to_init"),
+            ("/cloud_registered", "cloud_registered"),
+            ("/cloud_effected", "cloud_effected"),
+            ("/cloud_registered_body", "cloud_registered_body"),
+            ("/path", "path"),
+            ("/location_map", "location_map"),
+            ("/Laser_map", "Laser_map"),
+        ],
+        parameters=[configured_params],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
+
+    start_faster_lio_node = Node(
+        condition=LaunchConfigurationEquals("lio_backend", "faster_lio"),
+        package="faster_lio",
+        executable="run_mapping_online",
+        name="faster_lio",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        remappings=[
+            ("Odometry", "aft_mapped_to_init"),
+            ("cloud_registered_effect_world", "cloud_effected"),
+        ],
+        parameters=[configured_params],
+        arguments=["--ros-args", "--log-level", log_level],
+    )
 
     load_nodes = GroupAction(
         condition=IfCondition(PythonExpression(["not ", use_composition])),
@@ -172,10 +223,28 @@ def generate_launch_description():
                 package="small_gicp_relocalization",
                 executable="small_gicp_relocalization_node",
                 name="small_gicp_relocalization",
+                condition=non_plain_slam_condition,
                 output="screen",
                 respawn=use_respawn,
                 respawn_delay=2.0,
                 parameters=[configured_params, {"prior_pcd_file": prior_pcd_file}],
+                arguments=["--ros-args", "--log-level", log_level],
+            ),
+            Node(
+                package="small_gicp_relocalization",
+                executable="small_gicp_relocalization_node",
+                name="small_gicp_relocalization",
+                condition=LaunchConfigurationEquals("lio_backend", "plain_slam_ros2"),
+                output="screen",
+                respawn=use_respawn,
+                respawn_delay=2.0,
+                parameters=[
+                    configured_params,
+                    {
+                        "prior_pcd_file": prior_pcd_file,
+                        "auto_initial_registration": False,
+                    },
+                ],
                 arguments=["--ros-args", "--log-level", log_level],
             ),
             Node(
@@ -204,12 +273,6 @@ def generate_launch_description():
                 parameters=[configured_params],
             ),
             ComposableNode(
-                package="small_gicp_relocalization",
-                plugin="small_gicp_relocalization::SmallGicpRelocalizationNode",
-                name="small_gicp_relocalization",
-                parameters=[configured_params, {"prior_pcd_file": prior_pcd_file}],
-            ),
-            ComposableNode(
                 package="nav2_lifecycle_manager",
                 plugin="nav2_lifecycle_manager::LifecycleManager",
                 name="lifecycle_manager_localization",
@@ -219,6 +282,42 @@ def generate_launch_description():
                         "autostart": autostart,
                         "node_names": lifecycle_nodes,
                     }
+                ],
+            ),
+        ],
+    )
+
+    load_composable_small_gicp_node = LoadComposableNodes(
+        condition=IfCondition(
+            PythonExpression(["(", use_composition, ") and ('", lio_backend, "' != 'plain_slam_ros2')"])
+        ),
+        target_container=container_name_full,
+        composable_node_descriptions=[
+            ComposableNode(
+                package="small_gicp_relocalization",
+                plugin="small_gicp_relocalization::SmallGicpRelocalizationNode",
+                name="small_gicp_relocalization",
+                parameters=[configured_params, {"prior_pcd_file": prior_pcd_file}],
+            ),
+        ],
+    )
+
+    load_composable_small_gicp_plain_slam_node = LoadComposableNodes(
+        condition=IfCondition(
+            PythonExpression(["(", use_composition, ") and ('", lio_backend, "' == 'plain_slam_ros2')"])
+        ),
+        target_container=container_name_full,
+        composable_node_descriptions=[
+            ComposableNode(
+                package="small_gicp_relocalization",
+                plugin="small_gicp_relocalization::SmallGicpRelocalizationNode",
+                name="small_gicp_relocalization",
+                parameters=[
+                    configured_params,
+                    {
+                        "prior_pcd_file": prior_pcd_file,
+                        "auto_initial_registration": False,
+                    },
                 ],
             ),
         ],
@@ -242,10 +341,17 @@ def generate_launch_description():
     ld.add_action(declare_container_name_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_lio_backend_cmd)
 
     # Add the actions to launch all of the localiztion nodes
     ld.add_action(start_point_lio_node)
+    ld.add_action(start_small_point_lio_node)
+    ld.add_action(start_plain_slam_ros2_node)
+    ld.add_action(start_fast_lio_node)
+    ld.add_action(start_faster_lio_node)
     ld.add_action(load_nodes)
     ld.add_action(load_composable_nodes)
+    ld.add_action(load_composable_small_gicp_node)
+    ld.add_action(load_composable_small_gicp_plain_slam_node)
 
     return ld

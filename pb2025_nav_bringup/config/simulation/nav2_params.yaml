@@ -330,7 +330,7 @@ controller_server:
     # 仿真专用：速度与前瞻比实车放宽，减少“特别慢、特别卡”的体感；实车仍用 reality 配置。
     use_sim_time: true
     odom_topic: odometry
-    controller_frequency: 15.0           # 控制输出频率(Hz)；仿真里偏低可减负载
+    controller_frequency: 20.0           # MPPI 要求控制周期不大于 model_dt(0.05s)
     min_x_velocity_threshold: 0.001      # x 速度死区
     min_y_velocity_threshold: 0.001      # y 速度死区
     min_theta_velocity_threshold: 0.001  # 角速度死区
@@ -412,7 +412,7 @@ controller_server:
         cost_power: 1
         cost_weight: 2.4               # 下调后更愿意执行窄道中的可行路径
         critical_cost: 300.0
-        consider_footprint: true
+        consider_footprint: false
         collision_cost: 1000000.0
         near_goal_distance: 0.8
         inflation_layer_name: "inflation_layer"
@@ -422,7 +422,7 @@ controller_server:
         cost_power: 1
         repulsion_weight: 1.0          # 下调斥力，减少窄道退缩
         critical_weight: 12.0          # 下调近障碍惩罚，降低停滞概率
-        consider_footprint: true
+        consider_footprint: false
         collision_cost: 10000.0
         collision_margin_distance: 0.05 # 额外安全边界缩小，提升窄道可通过性
         near_goal_distance: 0.6
@@ -612,7 +612,8 @@ planner_server:
   ros__parameters:
     use_sim_time: true
     expected_planner_frequency: 8.0      # 期望重规划频率(Hz)
-    planner_plugins: ["GridBased", "FARBased"] # 保留 FAR 便于运行时对比
+    # Don't use FAR planner in simulation by default.
+    planner_plugins: ["GridBased"]
     GridBased:
       plugin: "nav2_smac_planner/SmacPlannerHybrid"
       tolerance: 0.5                      # 目标容差(米)
