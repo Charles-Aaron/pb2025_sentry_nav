@@ -13,7 +13,7 @@
     <param name="voxelPointUpdateThre" value="100" />
     <param name="voxelTimeUpdateThre" value="2.0" />
     <param name="lowerBoundZ" value="-2.5" />
-    <param name="upperBoundZ" value="1.0" />
+    <param name="upperBoundZ" value="0.15" />
     <param name="disRatioZ" value="0.1" />
     <param name="checkTerrainConn" value="$(var checkTerrainConn)" />
     <param name="terrainConnThre" value="0.5" />

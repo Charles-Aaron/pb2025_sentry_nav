@@ -167,7 +167,7 @@ void laserCloudHandler(
     float dis = sqrt((pointX - vehicleX) * (pointX - vehicleX) +
                      (pointY - vehicleY) * (pointY - vehicleY));
     if (pointZ - vehicleZ > minRelZ - disRatioZ * dis &&
-        pointZ - vehicleZ < maxRelZ + disRatioZ * dis &&
+        pointZ - vehicleZ < maxRelZ &&
         dis < terrainVoxelSize * (terrainVoxelHalfWidth + 1)) {
       point.x = pointX;
       point.y = pointY;
@@ -398,7 +398,7 @@ int main(int argc, char **argv) {
             float dis = sqrt((point.x - vehicleX) * (point.x - vehicleX) +
                              (point.y - vehicleY) * (point.y - vehicleY));
             if (point.z - vehicleZ > minRelZ - disRatioZ * dis &&
-                point.z - vehicleZ < maxRelZ + disRatioZ * dis &&
+                point.z - vehicleZ < maxRelZ &&
                 (laserCloudTime - systemInitTime - point.intensity <
                      decayTime ||
                  dis < noDecayDis) &&

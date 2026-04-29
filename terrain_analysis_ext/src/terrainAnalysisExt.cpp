@@ -139,7 +139,7 @@ void laserCloudHandler(
     float dis = sqrt((pointX - vehicleX) * (pointX - vehicleX) +
                      (pointY - vehicleY) * (pointY - vehicleY));
     if (pointZ - vehicleZ > lowerBoundZ - disRatioZ * dis &&
-        pointZ - vehicleZ < upperBoundZ + disRatioZ * dis &&
+        pointZ - vehicleZ < upperBoundZ &&
         dis < terrainVoxelSize * (terrainVoxelHalfWidth + 1)) {
       point.x = pointX;
       point.y = pointY;
@@ -365,7 +365,7 @@ int main(int argc, char **argv) {
             float dis = sqrt((point.x - vehicleX) * (point.x - vehicleX) +
                              (point.y - vehicleY) * (point.y - vehicleY));
             if (point.z - vehicleZ > lowerBoundZ - disRatioZ * dis &&
-                point.z - vehicleZ < upperBoundZ + disRatioZ * dis &&
+                point.z - vehicleZ < upperBoundZ &&
                 (laserCloudTime - systemInitTime - point.intensity <
                      decayTime ||
                  dis < noDecayDis) &&
@@ -401,7 +401,7 @@ int main(int argc, char **argv) {
         float dis = sqrt((point.x - vehicleX) * (point.x - vehicleX) +
                          (point.y - vehicleY) * (point.y - vehicleY));
         if (point.z - vehicleZ > lowerBoundZ - disRatioZ * dis &&
-            point.z - vehicleZ < upperBoundZ + disRatioZ * dis) {
+            point.z - vehicleZ < upperBoundZ) {
           int indX =
               static_cast<int>((point.x - vehicleX + planarVoxelSize / 2) /
                                planarVoxelSize) +
@@ -510,7 +510,7 @@ int main(int argc, char **argv) {
         float dis = sqrt((point.x - vehicleX) * (point.x - vehicleX) +
                          (point.y - vehicleY) * (point.y - vehicleY));
         if (point.z - vehicleZ > lowerBoundZ - disRatioZ * dis &&
-            point.z - vehicleZ < upperBoundZ + disRatioZ * dis &&
+            point.z - vehicleZ < upperBoundZ &&
             dis > localTerrainMapRadius) {
           int indX =
               static_cast<int>((point.x - vehicleX + planarVoxelSize / 2) /
