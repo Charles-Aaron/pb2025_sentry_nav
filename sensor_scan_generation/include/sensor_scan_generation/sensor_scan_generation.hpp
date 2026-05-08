@@ -16,6 +16,8 @@
 #define SENSOR_SCAN_GENERATION__SENSOR_SCAN_GENERATION_HPP_
 
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <string>
 
 #include "message_filters/subscriber.h"
@@ -37,11 +39,11 @@ public:
   explicit SensorScanGenerationNode(const rclcpp::NodeOptions & options);
 
 private:
-  void laserCloudAndOdometryHandler(
-    const nav_msgs::msg::Odometry::ConstSharedPtr & odometry,
-    const sensor_msgs::msg::PointCloud2::ConstSharedPtr & laserCloud2);
+  void odometryCallback(const nav_msgs::msg::Odometry::ConstSharedPtr & odometry);
 
-  tf2::Transform getTransform(
+  void pointCloudCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr & laserCloud2);
+
+  std::optional<tf2::Transform> getTransform(
     const std::string & target_frame, const std::string & source_frame, const rclcpp::Time & time);
 
   void publishTransform(
@@ -63,14 +65,14 @@ private:
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
 
-  message_filters::Subscriber<nav_msgs::msg::Odometry> odometry_sub_;
-  message_filters::Subscriber<sensor_msgs::msg::PointCloud2> laser_cloud_sub_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometry_sub_;
+  rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr laser_cloud_sub_;
 
-  using SyncPolicy = message_filters::sync_policies::ApproximateTime<
-    nav_msgs::msg::Odometry, sensor_msgs::msg::PointCloud2>;
-  std::unique_ptr<message_filters::Synchronizer<SyncPolicy>> sync_;
-
-  tf2::Transform tf_lidar_to_robot_base_;
+  std::mutex latest_odometry_mutex_;
+  std::optional<tf2::Transform> latest_tf_odom_to_lidar_;
+  std::string latest_odom_frame_;
+  std::optional<tf2::Transform> previous_robot_base_transform_;
+  std::optional<rclcpp::Time> previous_robot_base_stamp_;
 };
 
 }  // namespace sensor_scan_generation

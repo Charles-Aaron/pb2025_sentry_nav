@@ -54,6 +54,9 @@ def generate_launch_description():
     use_rosbridge = LaunchConfiguration("use_rosbridge")
     rosbridge_port = LaunchConfiguration("rosbridge_port")
     lio_backend = LaunchConfiguration("lio_backend")
+    use_small_gicp_relocalization = LaunchConfiguration("use_small_gicp_relocalization")
+    use_pointcloud_filter = LaunchConfiguration("use_pointcloud_filter")
+    terrain_registered_scan_topic = LaunchConfiguration("terrain_registered_scan_topic")
 
     # Declare the launch arguments
     declare_namespace_cmd = DeclareLaunchArgument(
@@ -160,10 +163,28 @@ def generate_launch_description():
         description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
     )
 
+    declare_use_small_gicp_relocalization_cmd = DeclareLaunchArgument(
+        "use_small_gicp_relocalization",
+        default_value="False",
+        description="Whether to enable small_gicp_relocalization in map-based localization mode",
+    )
+
     declare_rosbridge_port_cmd = DeclareLaunchArgument(
         "rosbridge_port",
         default_value="9090",
         description="Port for rosbridge websocket server",
+    )
+
+    declare_use_pointcloud_filter_cmd = DeclareLaunchArgument(
+        "use_pointcloud_filter",
+        default_value="True",
+        description="Whether to run plc_pointcloud_filter before terrain_analysis",
+    )
+
+    declare_terrain_registered_scan_topic_cmd = DeclareLaunchArgument(
+        "terrain_registered_scan_topic",
+        default_value="filter_cloud",
+        description="Topic remapped to terrain_analysis registered_scan input",
     )
 
     configured_params = ParameterFile(
@@ -220,6 +241,9 @@ def generate_launch_description():
             "use_composition": use_composition,
             "use_respawn": use_respawn,
             "lio_backend": lio_backend,
+            "use_small_gicp_relocalization": use_small_gicp_relocalization,
+            "use_pointcloud_filter": use_pointcloud_filter,
+            "terrain_registered_scan_topic": terrain_registered_scan_topic,
         }.items(),
     )
 
@@ -287,6 +311,9 @@ def generate_launch_description():
     ld.add_action(declare_use_rosbridge_cmd)
     ld.add_action(declare_rosbridge_port_cmd)
     ld.add_action(declare_lio_backend_cmd)
+    ld.add_action(declare_use_small_gicp_relocalization_cmd)
+    ld.add_action(declare_use_pointcloud_filter_cmd)
+    ld.add_action(declare_terrain_registered_scan_topic_cmd)
 
     # Add the actions to launch all of the navigation nodes
     # ld.add_action(start_robot_state_publisher_cmd)

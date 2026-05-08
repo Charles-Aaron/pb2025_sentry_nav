@@ -79,11 +79,14 @@ This project is based on the [NAV2 Navigation Framework](https://github.com/ros-
 ```bash
 docker run -it --rm --name pb2025_sentry_nav \
   --network host \
+  --ipc host \
   -e "DISPLAY=$DISPLAY" \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v /dev:/dev \
   ghcr.io/smbu-polarbear-robotics-team/pb2025_sentry_nav:1.3.1
 ```
+
+It is recommended to keep the host navigation stack and the control container on the same `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`, `ROS_DOMAIN_ID`, `ROS_LOCALHOST_ONLY=0`, and `CYCLONEDDS_URI` values so DDS discovery and shared-memory policy stay aligned.
 
 ### 2.2 Option 2: Build From Source
 

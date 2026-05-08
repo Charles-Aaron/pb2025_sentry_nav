@@ -51,6 +51,9 @@ def generate_launch_description():
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
     lio_backend = LaunchConfiguration("lio_backend")
+    use_small_gicp_relocalization = LaunchConfiguration("use_small_gicp_relocalization")
+    use_pointcloud_filter = LaunchConfiguration("use_pointcloud_filter")
+    terrain_registered_scan_topic = LaunchConfiguration("terrain_registered_scan_topic")
 
     # Create our own temporary YAML files that include substitutions
     param_substitutions = {"use_sim_time": use_sim_time, "yaml_filename": map_yaml_file}
@@ -139,8 +142,26 @@ def generate_launch_description():
 
     declare_lio_backend_cmd = DeclareLaunchArgument(
         "lio_backend",
-        default_value="small_point_lio",
+        default_value="fast_lio",
         description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
+    )
+
+    declare_use_small_gicp_relocalization_cmd = DeclareLaunchArgument(
+        "use_small_gicp_relocalization",
+        default_value="False",
+        description="Whether to enable small_gicp_relocalization in map-based localization mode",
+    )
+
+    declare_use_pointcloud_filter_cmd = DeclareLaunchArgument(
+        "use_pointcloud_filter",
+        default_value="True",
+        description="Whether to run plc_pointcloud_filter before terrain_analysis",
+    )
+
+    declare_terrain_registered_scan_topic_cmd = DeclareLaunchArgument(
+        "terrain_registered_scan_topic",
+        default_value="filter_cloud",
+        description="Topic remapped to terrain_analysis registered_scan input",
     )
 
     # Specify the actions
@@ -188,6 +209,7 @@ def generate_launch_description():
                     "use_respawn": use_respawn,
                     "container_name": "nav2_container",
                     "lio_backend": lio_backend,
+                    "use_small_gicp_relocalization": use_small_gicp_relocalization,
                 }.items(),
             ),
             IncludeLaunchDescription(
@@ -202,6 +224,8 @@ def generate_launch_description():
                     "use_composition": use_composition,
                     "use_respawn": use_respawn,
                     "container_name": "nav2_container",
+                    "use_pointcloud_filter": use_pointcloud_filter,
+                    "terrain_registered_scan_topic": terrain_registered_scan_topic,
                 }.items(),
             ),
         ]
@@ -226,6 +250,9 @@ def generate_launch_description():
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
     ld.add_action(declare_lio_backend_cmd)
+    ld.add_action(declare_use_small_gicp_relocalization_cmd)
+    ld.add_action(declare_use_pointcloud_filter_cmd)
+    ld.add_action(declare_terrain_registered_scan_topic_cmd)
 
     # Add the actions to launch all of the navigation nodes
     ld.add_action(bringup_cmd_group)

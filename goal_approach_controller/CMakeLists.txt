@@ -1,0 +1,53 @@
+cmake_minimum_required(VERSION 3.10)
+project(pb_goal_approach_controller)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(ament_cmake REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav2_core REQUIRED)
+find_package(nav2_costmap_2d REQUIRED)
+find_package(nav2_util REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(nav_msgs REQUIRED)
+
+set(dependencies
+  geometry_msgs
+  nav2_core
+  nav2_costmap_2d
+  nav2_util
+  pluginlib
+  rclcpp
+  rclcpp_lifecycle
+  tf2_ros
+  nav_msgs
+)
+
+add_library(${PROJECT_NAME} SHARED
+  src/goal_approach_controller.cpp
+)
+
+ament_target_dependencies(${PROJECT_NAME} ${dependencies})
+
+pluginlib_export_plugin_description_file(nav2_core goal_approach_controller_plugin.xml)
+
+install(TARGETS ${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
+
+if(BUILD_TESTING)
+  find_package(ament_lint_auto REQUIRED)
+  list(APPEND AMENT_LINT_AUTO_EXCLUDE
+    ament_cmake_copyright
+    ament_cmake_uncrustify
+  )
+  ament_lint_auto_find_test_dependencies()
+endif()
+
+ament_package()

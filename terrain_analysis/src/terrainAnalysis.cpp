@@ -24,6 +24,7 @@
 #include "pcl/point_types.h"
 #include "pcl_conversions/pcl_conversions.h"
 #include "rclcpp/rclcpp.hpp"
+#include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "sensor_msgs/msg/joy.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "std_msgs/msg/float32.hpp"
@@ -252,6 +253,27 @@ int main(int argc, char **argv) {
   nh->get_parameter("minRelZ", minRelZ);
   nh->get_parameter("maxRelZ", maxRelZ);
   nh->get_parameter("disRatioZ", disRatioZ);
+
+  auto parameterCallback = nh->add_on_set_parameters_callback(
+      [](const std::vector<rclcpp::Parameter> &parameters) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = true;
+
+        for (const auto &parameter : parameters) {
+          const auto &name = parameter.get_name();
+          if (name == "minRelZ") {
+            minRelZ = parameter.as_double();
+          } else if (name == "maxRelZ") {
+            maxRelZ = parameter.as_double();
+          } else if (name == "disRatioZ") {
+            disRatioZ = parameter.as_double();
+          } else if (name == "vehicleHeight") {
+            vehicleHeight = parameter.as_double();
+          }
+        }
+
+        return result;
+      });
 
   auto subOdometry = nh->create_subscription<nav_msgs::msg::Odometry>(
       "lidar_odometry", 5, odometryHandler);
@@ -684,8 +706,10 @@ int main(int argc, char **argv) {
       // publish points with elevation
       sensor_msgs::msg::PointCloud2 terrainCloud2;
       pcl::toROSMsg(*terrainCloudElev, terrainCloud2);
-      terrainCloud2.header.stamp =
-          rclcpp::Time(static_cast<uint64_t>(laserCloudTime * 1e9));
+      // Terrain map is consumed by Nav2 costmaps immediately after publication.
+      // Use node time here so the observation timestamp stays aligned with the
+      // current TF cache even if the upstream lidar/odometry pipeline lags.
+      terrainCloud2.header.stamp = nh->get_clock()->now();
       terrainCloud2.header.frame_id = "map";
       pubLaserCloud->publish(terrainCloud2);
     }

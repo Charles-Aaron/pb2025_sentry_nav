@@ -288,10 +288,8 @@ namespace small_point_lio {
             odometry_publisher->publish(odometry_msg);
         });
         small_point_lio->set_pointcloud_callback([this, save_pcd, odom_frame](const std::vector<Eigen::Vector3f> &pointcloud) {
-            if (pointcloud_publisher->get_subscription_count() > 0) {
-                const auto time_msg = to_builtin_time(last_odometry.timestamp);
-                pointcloud_publisher->publish(create_xyz_i_cloud(time_msg, odom_frame, pointcloud));
-            }
+            const auto time_msg = to_builtin_time(last_odometry.timestamp);
+            pointcloud_publisher->publish(create_xyz_i_cloud(time_msg, odom_frame, pointcloud));
             if (save_pcd) {
                 for (const auto &point: pointcloud) {
                     pointcloud_mapping->add_point(point);

@@ -17,7 +17,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, SetEnvironmentVariable
+from launch.actions import DeclareLaunchArgument, GroupAction, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import LoadComposableNodes, Node
@@ -38,6 +38,8 @@ def generate_launch_description():
     container_name_full = (namespace, "/", container_name)
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
+    use_pointcloud_filter = LaunchConfiguration("use_pointcloud_filter")
+    terrain_registered_scan_topic = LaunchConfiguration("terrain_registered_scan_topic")
 
     lifecycle_nodes = [
         "controller_server",
@@ -114,6 +116,18 @@ def generate_launch_description():
         "log_level", default_value="info", description="log level"
     )
 
+    declare_use_pointcloud_filter_cmd = DeclareLaunchArgument(
+        "use_pointcloud_filter",
+        default_value="True",
+        description="Whether to run plc_pointcloud_filter before terrain_analysis",
+    )
+
+    declare_terrain_registered_scan_topic_cmd = DeclareLaunchArgument(
+        "terrain_registered_scan_topic",
+        default_value="filter_cloud",
+        description="Topic remapped to terrain_analysis registered_scan input",
+    )
+
     start_terrain_analysis_cmd = Node(
         package="terrain_analysis",
         executable="terrainAnalysis",
@@ -123,6 +137,9 @@ def generate_launch_description():
         respawn_delay=2.0,
         arguments=["--ros-args", "--log-level", log_level],
         parameters=[configured_params],
+        remappings=[
+            ("registered_scan", terrain_registered_scan_topic),
+        ],
     )
 
     start_terrain_analysis_ext_cmd = Node(
@@ -134,11 +151,25 @@ def generate_launch_description():
         respawn_delay=2.0,
         arguments=["--ros-args", "--log-level", log_level],
         parameters=[configured_params],
+        remappings=[
+            ("registered_scan", terrain_registered_scan_topic),
+        ],
     )
 
     load_nodes = GroupAction(
         condition=IfCondition(PythonExpression(["not ", use_composition])),
         actions=[
+            Node(
+                condition=IfCondition(use_pointcloud_filter),
+                package="plc_pointcloud_filter",
+                executable="pointcloud_filter",
+                name="pointcloud_filter",
+                output="screen",
+                respawn=use_respawn,
+                respawn_delay=2.0,
+                parameters=[configured_params],
+                arguments=["--ros-args", "--log-level", log_level],
+            ),
             Node(
                 package="loam_interface",
                 executable="loam_interface_node",
@@ -209,6 +240,9 @@ def generate_launch_description():
                 respawn_delay=2.0,
                 parameters=[configured_params],
                 arguments=["--ros-args", "--log-level", log_level],
+                remappings=[
+                    ("cmd_vel", "cmd_vel_nav2_result"),  # remap output cmd_vel_nav2_result
+                ],
             ),
             Node(
                 package="nav2_bt_navigator",
@@ -247,16 +281,23 @@ def generate_launch_description():
                     ("cmd_vel_smoothed", "cmd_vel_nav2_result"),  # remap output
                 ],
             ),
-            Node(
-                package="nav2_lifecycle_manager",
-                executable="lifecycle_manager",
-                name="lifecycle_manager_navigation",
-                output="screen",
-                arguments=["--ros-args", "--log-level", log_level],
-                parameters=[
-                    {"use_sim_time": use_sim_time},
-                    {"autostart": autostart},
-                    {"node_names": lifecycle_nodes},
+            TimerAction(
+                period=20.0,
+                actions=[
+                    Node(
+                        package="nav2_lifecycle_manager",
+                        executable="lifecycle_manager",
+                        name="lifecycle_manager_navigation",
+                        namespace=namespace,
+                        output="screen",
+                        arguments=["--ros-args", "--log-level", log_level],
+                        parameters=[
+                            {"use_sim_time": use_sim_time},
+                            {"autostart": autostart},
+                            {"bond_timeout": 20.0},
+                            {"node_names": lifecycle_nodes},
+                        ],
+                    )
                 ],
             ),
         ],
@@ -342,6 +383,7 @@ def generate_launch_description():
                     {
                         "use_sim_time": use_sim_time,
                         "autostart": autostart,
+                        "bond_timeout": 20.0,
                         "node_names": lifecycle_nodes,
                     }
                 ],
@@ -365,6 +407,8 @@ def generate_launch_description():
     ld.add_action(declare_container_name_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_use_pointcloud_filter_cmd)
+    ld.add_action(declare_terrain_registered_scan_topic_cmd)
     # Add the actions to launch all of the navigation nodes
     ld.add_action(start_terrain_analysis_cmd)
     ld.add_action(start_terrain_analysis_ext_cmd)

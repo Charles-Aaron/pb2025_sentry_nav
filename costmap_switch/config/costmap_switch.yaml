@@ -1,0 +1,38 @@
+costmap_switch:
+  ros__parameters:
+    # ==========================================
+    # 矩形禁区定义 (map 坐标系下，按顺序围成矩形)
+    # 当机器人位于此矩形内时，全局 costmap 停发，局部 costmap 发空点云保活
+    # p1 → p2 → p3 → p4 构成闭合矩形
+    # ==========================================
+    p1_x: 3.64
+    p1_y: 0.56
+    p2_x: 3.67
+    p2_y: -2.2
+    p3_x: 10.3
+    p3_y: -2.07
+    p4_x: 10.3
+    p4_y: 1.66
+
+    # TF 坐标系
+    robot_frame: "chassis"       # 机器人自身坐标系
+    global_frame: "map"            # 全局固定坐标系
+
+    # 订阅话题（相对路径，由 launch 命名空间自动添加前缀）
+    global_sub_topic: "terrain_map_ext"        # 输入：给全局 costmap 的原始点云
+    local_sub_topic: "terrain_map"          # 输入：给局部 costmap 的原始点云
+
+    # 发布话题（相对路径，由 launch 命名空间自动添加前缀）
+    global_pub_topic: "terrain_map_ext1"   # 输出：发给全局 costmap 的点云
+    local_pub_topic: "terrain_map1"     # 输出：发给局部 costmap 的点云
+
+    # 进入矩形区域后的动作：
+    # suppress = 直接不发布；empty = 发布空点云，保持 costmap observation buffer 为 current
+    global_inside_action: "suppress"
+    local_inside_action: "empty"
+
+    # 进入矩形区域的瞬间调用一次清图服务；离开后再次进入会重新触发
+    clear_costmaps_on_enter: true
+    clear_costmap_services:
+      - "local_costmap/clear_entirely_local_costmap"
+      - "global_costmap/clear_entirely_global_costmap"

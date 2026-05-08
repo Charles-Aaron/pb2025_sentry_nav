@@ -336,7 +336,11 @@ small_gicp_relocalization:
     use_sim_time: false
     enable_registration: false           # after startup relocalization succeeds, keep map->odom fixed and rely on odometry
     auto_initial_registration: true      # run one automatic GICP relocalization at bringup using init_pose as the initial guess
-    initial_registration_min_points: 1500
+    keep_refining_during_initial_window: true
+    initial_registration_timeout_sec: 80.0
+    publish_initial_guess_during_one_shot: true
+    initial_registration_min_points: 2500
+    registration_max_iterations: 15
     num_threads: 4
     num_neighbors: 20
     global_leaf_size: 0.1

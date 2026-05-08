@@ -42,11 +42,22 @@ def generate_launch_description():
     use_respawn = LaunchConfiguration("use_respawn")
     log_level = LaunchConfiguration("log_level")
     lio_backend = LaunchConfiguration("lio_backend")
+    use_small_gicp_relocalization = LaunchConfiguration("use_small_gicp_relocalization")
     plain_slam_config_dir = PathJoinSubstitution(
         [FindPackageShare("plain_slam_ros2"), "config"]
     )
-    non_plain_slam_condition = IfCondition(
-        PythonExpression(["'", lio_backend, "' != 'plain_slam_ros2'"])
+    use_small_gicp_non_plain_condition = IfCondition(
+        PythonExpression(
+            [use_small_gicp_relocalization, " and '", lio_backend, "' != 'plain_slam_ros2'"]
+        )
+    )
+    use_small_gicp_plain_condition = IfCondition(
+        PythonExpression(
+            [use_small_gicp_relocalization, " and '", lio_backend, "' == 'plain_slam_ros2'"]
+        )
+    )
+    use_static_map_to_odom_condition = IfCondition(
+        PythonExpression(["not ", use_small_gicp_relocalization])
     )
 
     lifecycle_nodes = ["map_server"]
@@ -128,6 +139,12 @@ def generate_launch_description():
         "lio_backend",
         default_value="small_point_lio",
         description="LIO backend: point_lio, small_point_lio, plain_slam_ros2, fast_lio, or faster_lio",
+    )
+
+    declare_use_small_gicp_relocalization_cmd = DeclareLaunchArgument(
+        "use_small_gicp_relocalization",
+        default_value="True",
+        description="Whether to start small_gicp_relocalization for map-based localization",
     )
 
     start_point_lio_node = Node(
@@ -223,7 +240,7 @@ def generate_launch_description():
                 package="small_gicp_relocalization",
                 executable="small_gicp_relocalization_node",
                 name="small_gicp_relocalization",
-                condition=non_plain_slam_condition,
+                condition=use_small_gicp_non_plain_condition,
                 output="screen",
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -234,7 +251,7 @@ def generate_launch_description():
                 package="small_gicp_relocalization",
                 executable="small_gicp_relocalization_node",
                 name="small_gicp_relocalization",
-                condition=LaunchConfigurationEquals("lio_backend", "plain_slam_ros2"),
+                condition=use_small_gicp_plain_condition,
                 output="screen",
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -248,6 +265,14 @@ def generate_launch_description():
                 arguments=["--ros-args", "--log-level", log_level],
             ),
             Node(
+                package="tf2_ros",
+                executable="static_transform_publisher",
+                name="map_to_odom_static_tf",
+                condition=use_static_map_to_odom_condition,
+                output="screen",
+                arguments=["0", "0", "0", "0", "0", "0", "map", "odom"],
+            ),
+            Node(
                 package="nav2_lifecycle_manager",
                 executable="lifecycle_manager",
                 name="lifecycle_manager_localization",
@@ -256,6 +281,7 @@ def generate_launch_description():
                 parameters=[
                     {"use_sim_time": use_sim_time},
                     {"autostart": autostart},
+                    {"bond_timeout": 20.0},
                     {"node_names": lifecycle_nodes},
                 ],
             ),
@@ -280,6 +306,7 @@ def generate_launch_description():
                     {
                         "use_sim_time": use_sim_time,
                         "autostart": autostart,
+                        "bond_timeout": 20.0,
                         "node_names": lifecycle_nodes,
                     }
                 ],
@@ -342,6 +369,7 @@ def generate_launch_description():
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
     ld.add_action(declare_lio_backend_cmd)
+    ld.add_action(declare_use_small_gicp_relocalization_cmd)
 
     # Add the actions to launch all of the localiztion nodes
     ld.add_action(start_point_lio_node)

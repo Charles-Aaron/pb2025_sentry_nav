@@ -49,19 +49,17 @@ SensorScanGenerationNode::SensorScanGenerationNode(const rclcpp::NodeOptions & o
     RMW_QOS_LIVELINESS_LEASE_DURATION_DEFAULT,
     false};
 
-  odometry_sub_.subscribe(this, "lidar_odometry", qos_profile);//lidar_odometry
-  laser_cloud_sub_.subscribe(this, "registered_scan", qos_profile);//registered_scan
-
-  sync_ = std::make_unique<message_filters::Synchronizer<SyncPolicy>>(
-    SyncPolicy(100), odometry_sub_, laser_cloud_sub_);
-  sync_->registerCallback(std::bind(
-    &SensorScanGenerationNode::laserCloudAndOdometryHandler, this, std::placeholders::_1,
-    std::placeholders::_2));
+  auto qos = rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(qos_profile), qos_profile);
+  odometry_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
+    "lidar_odometry", qos,
+    std::bind(&SensorScanGenerationNode::odometryCallback, this, std::placeholders::_1));
+  laser_cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+    "registered_scan", qos,
+    std::bind(&SensorScanGenerationNode::pointCloudCallback, this, std::placeholders::_1));
 }
 
-void SensorScanGenerationNode::laserCloudAndOdometryHandler(
-  const nav_msgs::msg::Odometry::ConstSharedPtr & odometry_msg,
-  const sensor_msgs::msg::PointCloud2::ConstSharedPtr & pcd_msg)
+void SensorScanGenerationNode::odometryCallback(
+  const nav_msgs::msg::Odometry::ConstSharedPtr & odometry_msg)
 {
   tf2::Transform tf_lidar_to_chassis;
   tf2::Transform tf_odom_to_chassis;
@@ -69,16 +67,43 @@ void SensorScanGenerationNode::laserCloudAndOdometryHandler(
   tf2::Transform tf_odom_to_lidar;
 
   tf2::fromMsg(odometry_msg->pose.pose, tf_odom_to_lidar);
-  tf_lidar_to_robot_base_ = getTransform(lidar_frame_, robot_base_frame_, pcd_msg->header.stamp);
-  tf_lidar_to_chassis = getTransform(lidar_frame_, base_frame_, pcd_msg->header.stamp);
+  const auto tf_lidar_to_robot_base = getTransform(lidar_frame_, robot_base_frame_, rclcpp::Time(0));
+  const auto tf_lidar_to_base = getTransform(lidar_frame_, base_frame_, rclcpp::Time(0));
+  if (!tf_lidar_to_robot_base || !tf_lidar_to_base) {
+    return;
+  }
+  tf_lidar_to_chassis = *tf_lidar_to_base;
 
   tf_odom_to_chassis = tf_odom_to_lidar * tf_lidar_to_chassis;
-  tf_odom_to_robot_base = tf_odom_to_lidar * tf_lidar_to_robot_base_;
+  tf_odom_to_robot_base = tf_odom_to_lidar * *tf_lidar_to_robot_base;
 
   publishTransform(
-    tf_odom_to_chassis, odometry_msg->header.frame_id, base_frame_, pcd_msg->header.stamp);
+    tf_odom_to_chassis, odometry_msg->header.frame_id, base_frame_, odometry_msg->header.stamp);
   publishOdometry(
-    tf_odom_to_robot_base, odometry_msg->header.frame_id, robot_base_frame_, pcd_msg->header.stamp);
+    tf_odom_to_robot_base, odometry_msg->header.frame_id, robot_base_frame_,
+    odometry_msg->header.stamp);
+
+  {
+    std::lock_guard<std::mutex> lock(latest_odometry_mutex_);
+    latest_tf_odom_to_lidar_ = tf_odom_to_lidar;
+    latest_odom_frame_ = odometry_msg->header.frame_id;
+  }
+}
+
+void SensorScanGenerationNode::pointCloudCallback(
+  const sensor_msgs::msg::PointCloud2::ConstSharedPtr & pcd_msg)
+{
+  tf2::Transform tf_odom_to_lidar;
+  {
+    std::lock_guard<std::mutex> lock(latest_odometry_mutex_);
+    if (!latest_tf_odom_to_lidar_) {
+      RCLCPP_WARN_THROTTLE(
+        this->get_logger(), *this->get_clock(), 2000,
+        "No lidar_odometry received yet. Skipping registered_scan conversion.");
+      return;
+    }
+    tf_odom_to_lidar = *latest_tf_odom_to_lidar_;
+  }
 
   sensor_msgs::msg::PointCloud2 out;
   geometry_msgs::msg::TransformStamped transform_stamped;
@@ -91,7 +116,7 @@ void SensorScanGenerationNode::laserCloudAndOdometryHandler(
   // pub_laser_cloud_->publish(*pcd_msg);
 }
 
-tf2::Transform SensorScanGenerationNode::getTransform(
+std::optional<tf2::Transform> SensorScanGenerationNode::getTransform(
   const std::string & target_frame, const std::string & source_frame, const rclcpp::Time & time)
 {
   try {
@@ -101,8 +126,11 @@ tf2::Transform SensorScanGenerationNode::getTransform(
     tf2::fromMsg(transform_stamped.transform, transform);
     return transform;
   } catch (tf2::TransformException & ex) {
-    RCLCPP_WARN(this->get_logger(), "TF lookup failed: %s. Returning identity.", ex.what());
-    return tf2::Transform::getIdentity();
+    RCLCPP_WARN_THROTTLE(
+      this->get_logger(), *this->get_clock(), 2000,
+      "TF lookup failed from %s to %s: %s. Skipping this scan.",
+      target_frame.c_str(), source_frame.c_str(), ex.what());
+    return std::nullopt;
   }
 }
 
@@ -133,31 +161,31 @@ void SensorScanGenerationNode::publishOdometry(
   out.pose.pose.position.z = origin.z();
   out.pose.pose.orientation = tf2::toMsg(transform.getRotation());
 
-  static tf2::Transform previous_transform;
-  static auto previous_time = std::chrono::steady_clock::now();
-  const auto current_time = std::chrono::steady_clock::now();
+  if (previous_robot_base_transform_ && previous_robot_base_stamp_) {
+    const double dt = (stamp - *previous_robot_base_stamp_).seconds();
+    if (dt > 1e-4) {
+      const auto linear_velocity =
+        (transform.getOrigin() - previous_robot_base_transform_->getOrigin()) / dt;
 
-  const double dt =
-    std::chrono::duration_cast<std::chrono::nanoseconds>(current_time - previous_time).count() *
-    1e-9;
+      const tf2::Quaternion q_diff =
+        transform.getRotation() * previous_robot_base_transform_->getRotation().inverse();
+      const auto angular_velocity = q_diff.getAxis() * q_diff.getAngle() / dt;
 
-  if (dt > 0) {
-    const auto linear_velocity = (transform.getOrigin() - previous_transform.getOrigin()) / dt;
-
-    const tf2::Quaternion q_diff =
-      transform.getRotation() * previous_transform.getRotation().inverse();
-    const auto angular_velocity = q_diff.getAxis() * q_diff.getAngle() / dt;
-
-    out.twist.twist.linear.x = linear_velocity.x();
-    out.twist.twist.linear.y = linear_velocity.y();
-    out.twist.twist.linear.z = linear_velocity.z();
-    out.twist.twist.angular.x = angular_velocity.x();
-    out.twist.twist.angular.y = angular_velocity.y();
-    out.twist.twist.angular.z = angular_velocity.z();
+      out.twist.twist.linear.x = linear_velocity.x();
+      out.twist.twist.linear.y = linear_velocity.y();
+      out.twist.twist.linear.z = linear_velocity.z();
+      out.twist.twist.angular.x = angular_velocity.x();
+      out.twist.twist.angular.y = angular_velocity.y();
+      out.twist.twist.angular.z = angular_velocity.z();
+    } else {
+      RCLCPP_WARN_THROTTLE(
+        this->get_logger(), *this->get_clock(), 2000,
+        "Skipping odometry twist update because dt is too small: %.9f", dt);
+    }
   }
 
-  previous_transform = transform;
-  previous_time = current_time;
+  previous_robot_base_transform_ = transform;
+  previous_robot_base_stamp_ = stamp;
 
   pub_chassis_odometry_->publish(out);
 }

@@ -79,11 +79,14 @@ https://github.com/user-attachments/assets/ae4c19a0-4c73-46a0-95bd-909734da2a42
 ```bash
 docker run -it --rm --name pb2025_sentry_nav \
   --network host \
+  --ipc host \
   -e "DISPLAY=$DISPLAY" \
   -v /tmp/.X11-unix:/tmp/.X11-unix \
   -v /dev:/dev \
   ghcr.io/smbu-polarbear-robotics-team/pb2025_sentry_nav:1.3.1
 ```
+
+建议宿主机与控制容器统一设置 `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`、`ROS_DOMAIN_ID`、`ROS_LOCALHOST_ONLY=0` 与 `CYCLONEDDS_URI`，避免导航与底盘控制之间出现 DDS 发现或共享内存策略不一致。
 
 ### 2.2 Option 2: Build From Source
 
