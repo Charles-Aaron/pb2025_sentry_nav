@@ -48,6 +48,19 @@ namespace small_point_lio {
 
         bool publish_odometry_without_downsample = false;
 
+        bool enable_relocalization = false;
+        bool enable_manual_pose_adjustment = false;
+        bool auto_initial_registration = true;
+        std::string prior_pcd_file;
+        std::vector<double> init_pose;
+        size_t initial_registration_min_points;
+        double initial_registration_timeout_sec;
+        int registration_max_iterations;
+        double global_leaf_size;
+        double registered_leaf_size;
+        double max_correspondence_distance;
+        double icp_fitness_score_threshold;
+
         void read_parameters(rclcpp::Node &node);
     };
 

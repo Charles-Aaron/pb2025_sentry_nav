@@ -22,6 +22,7 @@ from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import LoadComposableNodes, Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from nav2_common.launch import RewrittenYaml
 
@@ -43,6 +44,15 @@ def generate_launch_description():
     log_level = LaunchConfiguration("log_level")
     lio_backend = LaunchConfiguration("lio_backend")
     use_small_gicp_relocalization = LaunchConfiguration("use_small_gicp_relocalization")
+    small_point_lio_auto_initial_registration = LaunchConfiguration(
+        "small_point_lio_auto_initial_registration"
+    )
+    initial_pose_x = LaunchConfiguration("initial_pose_x")
+    initial_pose_y = LaunchConfiguration("initial_pose_y")
+    initial_pose_z = LaunchConfiguration("initial_pose_z")
+    initial_pose_roll = LaunchConfiguration("initial_pose_roll")
+    initial_pose_pitch = LaunchConfiguration("initial_pose_pitch")
+    initial_pose_yaw = LaunchConfiguration("initial_pose_yaw")
     plain_slam_config_dir = PathJoinSubstitution(
         [FindPackageShare("plain_slam_ros2"), "config"]
     )
@@ -143,8 +153,50 @@ def generate_launch_description():
 
     declare_use_small_gicp_relocalization_cmd = DeclareLaunchArgument(
         "use_small_gicp_relocalization",
-        default_value="True",
+        default_value="False",
         description="Whether to start small_gicp_relocalization for map-based localization",
+    )
+
+    declare_small_point_lio_auto_initial_registration_cmd = DeclareLaunchArgument(
+        "small_point_lio_auto_initial_registration",
+        default_value="True",
+        description="Whether small_point_lio should run ICP relocalization automatically at startup",
+    )
+
+    declare_initial_pose_x_cmd = DeclareLaunchArgument(
+        "initial_pose_x",
+        default_value="0.0",
+        description="Initial pose x in map/odom frame",
+    )
+
+    declare_initial_pose_y_cmd = DeclareLaunchArgument(
+        "initial_pose_y",
+        default_value="0.0",
+        description="Initial pose y in map/odom frame",
+    )
+
+    declare_initial_pose_z_cmd = DeclareLaunchArgument(
+        "initial_pose_z",
+        default_value="0.0",
+        description="Initial pose z in map/odom frame",
+    )
+
+    declare_initial_pose_roll_cmd = DeclareLaunchArgument(
+        "initial_pose_roll",
+        default_value="0.0",
+        description="Initial pose roll in radians",
+    )
+
+    declare_initial_pose_pitch_cmd = DeclareLaunchArgument(
+        "initial_pose_pitch",
+        default_value="0.0",
+        description="Initial pose pitch in radians",
+    )
+
+    declare_initial_pose_yaw_cmd = DeclareLaunchArgument(
+        "initial_pose_yaw",
+        default_value="0.0",
+        description="Initial pose yaw in radians",
     )
 
     start_point_lio_node = Node(
@@ -170,7 +222,24 @@ def generate_launch_description():
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
-        parameters=[configured_params],
+        parameters=[
+            configured_params,
+            {
+                "prior_pcd_file": prior_pcd_file,
+                "auto_initial_registration": small_point_lio_auto_initial_registration,
+                "init_pose": ParameterValue(
+                    [
+                        [initial_pose_x],
+                        [initial_pose_y],
+                        [initial_pose_z],
+                        [initial_pose_roll],
+                        [initial_pose_pitch],
+                        [initial_pose_yaw],
+                    ],
+                    value_type=list[float],
+                ),
+            },
+        ],
         arguments=["--ros-args", "--log-level", log_level],
     )
 
@@ -316,7 +385,17 @@ def generate_launch_description():
 
     load_composable_small_gicp_node = LoadComposableNodes(
         condition=IfCondition(
-            PythonExpression(["(", use_composition, ") and ('", lio_backend, "' != 'plain_slam_ros2')"])
+            PythonExpression(
+                [
+                    "(",
+                    use_composition,
+                    ") and (",
+                    use_small_gicp_relocalization,
+                    ") and ('",
+                    lio_backend,
+                    "' != 'plain_slam_ros2')",
+                ]
+            )
         ),
         target_container=container_name_full,
         composable_node_descriptions=[
@@ -331,7 +410,17 @@ def generate_launch_description():
 
     load_composable_small_gicp_plain_slam_node = LoadComposableNodes(
         condition=IfCondition(
-            PythonExpression(["(", use_composition, ") and ('", lio_backend, "' == 'plain_slam_ros2')"])
+            PythonExpression(
+                [
+                    "(",
+                    use_composition,
+                    ") and (",
+                    use_small_gicp_relocalization,
+                    ") and ('",
+                    lio_backend,
+                    "' == 'plain_slam_ros2')",
+                ]
+            )
         ),
         target_container=container_name_full,
         composable_node_descriptions=[
@@ -370,6 +459,13 @@ def generate_launch_description():
     ld.add_action(declare_log_level_cmd)
     ld.add_action(declare_lio_backend_cmd)
     ld.add_action(declare_use_small_gicp_relocalization_cmd)
+    ld.add_action(declare_small_point_lio_auto_initial_registration_cmd)
+    ld.add_action(declare_initial_pose_x_cmd)
+    ld.add_action(declare_initial_pose_y_cmd)
+    ld.add_action(declare_initial_pose_z_cmd)
+    ld.add_action(declare_initial_pose_roll_cmd)
+    ld.add_action(declare_initial_pose_pitch_cmd)
+    ld.add_action(declare_initial_pose_yaw_cmd)
 
     # Add the actions to launch all of the localiztion nodes
     ld.add_action(start_point_lio_node)

@@ -10,6 +10,8 @@
 #include "lidar_adapter/base_lidar.h"
 #include "small_point_lio/small_point_lio.h"
 #include "util/pointcloud_mapping.h"
+#include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <pch.h>
 #include <rclcpp/logger.hpp>
@@ -18,6 +20,7 @@
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <std_srvs/srv/trigger.hpp>
+#include <mutex>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_broadcaster.hpp>
 #include <tf2_ros/transform_listener.h>
@@ -31,6 +34,8 @@ namespace small_point_lio {
         std::vector<common::Point> pointcloud;
         std::unique_ptr<LidarAdapterBase> lidar_adapter;
         std::shared_ptr<rclcpp::Subscription<sensor_msgs::msg::Imu>> imu_subsciber;
+        std::shared_ptr<rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>> initial_pose_subscriber;
+        std::shared_ptr<rclcpp::Subscription<geometry_msgs::msg::TwistStamped>> manual_pose_delta_subscriber;
         std::shared_ptr<rclcpp::Publisher<nav_msgs::msg::Odometry>> odometry_publisher;
         std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::PointCloud2>> pointcloud_publisher;
         std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster;
@@ -39,6 +44,7 @@ namespace small_point_lio {
         rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr map_save_trigger;
         common::Odometry last_odometry;
         std::unique_ptr<util::PointcloudMapping> pointcloud_mapping;
+        std::mutex lio_mutex_;
         bool odom_alignment_initialized_{false};
         tf2::Transform odom_to_tracked_alignment_;
 

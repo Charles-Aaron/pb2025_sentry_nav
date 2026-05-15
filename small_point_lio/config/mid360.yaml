@@ -52,3 +52,17 @@ small_point_lio:
 
         # 数据发布
         publish_odometry_without_downsample: true  # 对齐老实车 point_lio 的发布策略
+
+        # 初始重定位
+        enable_relocalization: true
+        enable_manual_pose_adjustment: true
+        auto_initial_registration: true
+        prior_pcd_file: ""
+        init_pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        initial_registration_min_points: 2500
+        initial_registration_timeout_sec: 80.0
+        registration_max_iterations: 15
+        global_leaf_size: 0.1
+        registered_leaf_size: 0.05
+        max_correspondence_distance: 3.0
+        icp_fitness_score_threshold: 1.0

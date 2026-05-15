@@ -87,7 +87,7 @@ private:
       }
     }
 
-    bool point_in_remove_box(const pcl::PointXYZ & point) const
+    bool point_in_remove_box(const pcl::PointXYZI & point) const
     {
       for (const auto & box : remove_boxes_) {
         if (
@@ -104,8 +104,8 @@ private:
 
     void pointcloud_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
     {
-      pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_in(new pcl::PointCloud<pcl::PointXYZ>);
-      pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_filtered(new pcl::PointCloud<pcl::PointXYZ>);
+      pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_in(new pcl::PointCloud<pcl::PointXYZI>);
+      pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_filtered(new pcl::PointCloud<pcl::PointXYZI>);
 
       try {
         pcl::fromROSMsg(*msg, *cloud_in);
@@ -117,7 +117,7 @@ private:
         }
 
         if (remove_boxes_.empty()) {
-          pcl::PassThrough<pcl::PointXYZ> pass;
+          pcl::PassThrough<pcl::PointXYZI> pass;
           pass.setInputCloud(cloud_in);
           pass.setFilterFieldName("z");
           pass.setFilterLimits(-std::numeric_limits<float>::max(), static_cast<float>(z_threshold_));

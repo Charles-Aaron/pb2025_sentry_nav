@@ -70,6 +70,22 @@ namespace small_point_lio {
 
         // 数据发布
         publish_odometry_without_downsample = node.declare_parameter<bool>("publish_odometry_without_downsample", false);
+
+        // 初始重定位
+        enable_relocalization = node.declare_parameter<bool>("enable_relocalization", false);
+        enable_manual_pose_adjustment = node.declare_parameter<bool>("enable_manual_pose_adjustment", false);
+        auto_initial_registration = node.declare_parameter<bool>("auto_initial_registration", true);
+        prior_pcd_file = node.declare_parameter<std::string>("prior_pcd_file", "");
+        init_pose = node.declare_parameter<std::vector<double>>(
+                "init_pose", std::vector<double>{0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+        initial_registration_min_points = static_cast<size_t>(
+                node.declare_parameter<long>("initial_registration_min_points", 2500));
+        initial_registration_timeout_sec = node.declare_parameter<double>("initial_registration_timeout_sec", 80.0);
+        registration_max_iterations = static_cast<int>(node.declare_parameter<long>("registration_max_iterations", 15));
+        global_leaf_size = node.declare_parameter<double>("global_leaf_size", 0.1);
+        registered_leaf_size = node.declare_parameter<double>("registered_leaf_size", 0.05);
+        max_correspondence_distance = node.declare_parameter<double>("max_correspondence_distance", 1.0);
+        icp_fitness_score_threshold = node.declare_parameter<double>("icp_fitness_score_threshold", 1.0);
     }
 
 }// namespace small_point_lio

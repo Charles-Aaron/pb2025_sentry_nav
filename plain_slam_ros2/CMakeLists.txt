@@ -5,6 +5,32 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic -O2)
 endif()
 
+set(PLAIN_SLAM_LOCAL_APT_ROOT "$ENV{PLAIN_SLAM_LOCAL_APT_ROOT}" CACHE PATH
+  "Optional local apt root used to find non-system dependencies")
+if(NOT PLAIN_SLAM_LOCAL_APT_ROOT)
+  set(PLAIN_SLAM_LOCAL_APT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.local_apt/root")
+endif()
+
+if(EXISTS "${PLAIN_SLAM_LOCAL_APT_ROOT}")
+  if(DEFINED ENV{ROS_DISTRO})
+    set(PLAIN_SLAM_LOCAL_ROS_DISTRO "$ENV{ROS_DISTRO}")
+  else()
+    set(PLAIN_SLAM_LOCAL_ROS_DISTRO "humble")
+  endif()
+
+  set(PLAIN_SLAM_LOCAL_ROS_PREFIX
+    "${PLAIN_SLAM_LOCAL_APT_ROOT}/opt/ros/${PLAIN_SLAM_LOCAL_ROS_DISTRO}")
+  set(PLAIN_SLAM_LOCAL_USR_PREFIX "${PLAIN_SLAM_LOCAL_APT_ROOT}/usr")
+
+  foreach(prefix IN ITEMS
+      "${PLAIN_SLAM_LOCAL_ROS_PREFIX}"
+      "${PLAIN_SLAM_LOCAL_USR_PREFIX}")
+    if(EXISTS "${prefix}")
+      list(INSERT CMAKE_PREFIX_PATH 0 "${prefix}")
+    endif()
+  endforeach()
+endif()
+
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)

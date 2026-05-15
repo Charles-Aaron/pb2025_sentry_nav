@@ -242,6 +242,19 @@ small_point_lio:
 
     publish_odometry_without_downsample: True
 
+    enable_relocalization: True
+    enable_manual_pose_adjustment: True
+    auto_initial_registration: True
+    prior_pcd_file: ""
+    init_pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_registration_min_points: 2500
+    initial_registration_timeout_sec: 80.0
+    registration_max_iterations: 15
+    global_leaf_size: 0.1
+    registered_leaf_size: 0.05
+    max_correspondence_distance: 3.0
+    icp_fitness_score_threshold: 1.0
+
 plain_slam_ros2:
   ros__parameters:
     lidar_type: "livox"
@@ -468,6 +481,11 @@ bt_navigator:
     bt_loop_duration: 25
     default_server_timeout: 100
     wait_for_service_timeout: 1000
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator/NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator/NavigateThroughPosesNavigator"
     default_nav_to_pose_bt_xml: $(find-pkg-share pb2025_nav_bringup)/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
     default_nav_through_poses_bt_xml: $(find-pkg-share pb2025_nav_bringup)/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml
     plugin_lib_names:
@@ -518,6 +536,14 @@ bt_navigator:
       - nav2_assisted_teleop_cancel_bt_node
       - nav2_drive_on_heading_cancel_bt_node
       - nav2_is_battery_charging_condition_bt_node
+
+bt_navigator_navigate_through_poses_rclcpp_node:
+  ros__parameters:
+    use_sim_time: false
+
+bt_navigator_navigate_to_pose_rclcpp_node:
+  ros__parameters:
+    use_sim_time: false
 
 controller_server:
   ros__parameters:
@@ -608,14 +634,14 @@ controller_server:
       ObstaclesCritic:
         enabled: true
         cost_power: 1
-        repulsion_weight: 1.6
+        repulsion_weight: 1.7
         critical_weight: 28.0
         consider_footprint: true
         collision_cost: 10000.0
-        collision_margin_distance: 0.12
+        collision_margin_distance: 0.10
         near_goal_distance: 0.3
-        cost_scaling_factor: 7.0
-        inflation_radius: 0.32
+        cost_scaling_factor: 8.0
+        inflation_radius: 0.28
 
       GoalCritic:
         enabled: true
@@ -700,8 +726,8 @@ local_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 7.0
-        inflation_radius: 0.32
+        cost_scaling_factor: 8.0
+        inflation_radius: 0.28
       always_send_full_costmap: False
 
 global_costmap:
@@ -751,8 +777,8 @@ global_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 7.0
-        inflation_radius: 0.38
+        cost_scaling_factor: 8.0
+        inflation_radius: 0.30
       always_send_full_costmap: False
 
 # The yaml_filename does not need to be specified since it going to be set by defaults in launch.
@@ -784,7 +810,7 @@ planner_server:
       max_iterations: 1000000             # 搜索的最大总迭代次数（如果无法到达），设置为-1以禁用
       max_on_approach_iterations: 1000    # 一旦在容差范围内，尝试到达目标的最大迭代次数
       max_planning_time: 4.5              # 规划、平滑和上采样的最大时间（秒）。将根据规划后的剩余时间缩放最大平滑和上采样时间。
-      cost_travel_multiplier: 4.0         # For 2D: 应用于搜索的代价乘数，以避开高代价区域。较大的值将更精确地放置在通道的中心（如果存在非“FREE”代价势场），但计算时间稍长。为了优化速度，1.0是合理的值。合理的折衷值是2.0。0.0的值有效地禁用避开障碍物的功能，像一个简单的二进制搜索A*。
+      cost_travel_multiplier: 5.0         # For 2D: 应用于搜索的代价乘数，以避开高代价区域。较大的值将更精确地放置在通道的中心（如果存在非“FREE”代价势场），但计算时间稍长。为了优化速度，1.0是合理的值。合理的折衷值是2.0。0.0的值有效地禁用避开障碍物的功能，像一个简单的二进制搜索A*。
       use_final_approach_orientation: false
       smoother:
         max_iterations: 10000

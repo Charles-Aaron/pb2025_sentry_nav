@@ -118,7 +118,10 @@ namespace small_point_lio {
                     res->success = true;
                     RCLCPP_INFO(rclcpp::get_logger("small_point_lio"), "waiting for pcd saving ...");
                     auto pointcloud_to_save = std::make_shared<std::vector<Eigen::Vector3f>>();
-                    *pointcloud_to_save = pointcloud_mapping->get_points();
+                    {
+                        std::scoped_lock lock(lio_mutex_);
+                        *pointcloud_to_save = pointcloud_mapping->get_points();
+                    }
                     std::thread([pointcloud_to_save, lidar_frame]() {
                         io::pcd::write_pcd(ROOT_DIR + "/pcd/scan.pcd", *pointcloud_to_save);
                         RCLCPP_INFO(rclcpp::get_logger("small_point_lio"), "save pcd success");
@@ -296,6 +299,52 @@ namespace small_point_lio {
                 }
             }
         });
+        initial_pose_subscriber = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+                "initialpose",
+                10,
+                [this](const geometry_msgs::msg::PoseWithCovarianceStamped::SharedPtr msg) {
+                    std::scoped_lock lock(lio_mutex_);
+                    Eigen::Isometry3d initial_guess = Eigen::Isometry3d::Identity();
+                    initial_guess.translation() << msg->pose.pose.position.x,
+                            msg->pose.pose.position.y,
+                            msg->pose.pose.position.z;
+
+                    Eigen::Quaterniond q(
+                            msg->pose.pose.orientation.w,
+                            msg->pose.pose.orientation.x,
+                            msg->pose.pose.orientation.y,
+                            msg->pose.pose.orientation.z);
+                    if (q.norm() < 1e-6) {
+                        RCLCPP_WARN(rclcpp::get_logger("small_point_lio"), "ignore /initialpose with invalid quaternion");
+                        return;
+                    }
+                    initial_guess.linear() = q.normalized().toRotationMatrix();
+                    small_point_lio->request_relocalization(initial_guess);
+                });
+        manual_pose_delta_subscriber = create_subscription<geometry_msgs::msg::TwistStamped>(
+                "manual_pose_delta",
+                10,
+                [this, base_frame, body_frame, odom_frame](const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
+                    std::scoped_lock lock(lio_mutex_);
+                    const std::string &frame_id = msg->header.frame_id;
+                    const bool delta_in_body_frame =
+                            frame_id == "base_link" || frame_id == base_frame || frame_id == body_frame;
+                    if (!frame_id.empty() && !delta_in_body_frame && frame_id != odom_frame && frame_id != "map" && frame_id != "camera_init") {
+                        RCLCPP_WARN(
+                                rclcpp::get_logger("small_point_lio"),
+                                "manual_pose_delta frame_id [%s] is not recognized; treating it as odom-frame delta",
+                                frame_id.c_str());
+                    }
+
+                    const Eigen::Vector3d translation_delta(
+                            msg->twist.linear.x,
+                            msg->twist.linear.y,
+                            msg->twist.linear.z);
+                    small_point_lio->apply_manual_pose_delta(
+                            translation_delta,
+                            msg->twist.angular.z,
+                            delta_in_body_frame);
+                });
         if (lidar_type == "livox_custom_msg") {
 #ifdef HAVE_LIVOX_DRIVER
             lidar_adapter = std::make_unique<LivoxCustomMsgAdapter>();
@@ -316,19 +365,37 @@ namespace small_point_lio {
             return;
         }
         lidar_adapter->setup_subscription(this, lidar_topic, [this](const std::vector<common::Point> &pointcloud) {
-            small_point_lio->on_point_cloud_callback(pointcloud);
-            small_point_lio->handle_once();
+            std::scoped_lock lock(lio_mutex_);
+            try {
+                small_point_lio->on_point_cloud_callback(pointcloud);
+                small_point_lio->handle_once();
+            } catch (const std::exception &ex) {
+                RCLCPP_ERROR(
+                        rclcpp::get_logger("small_point_lio"),
+                        "Unhandled exception in lidar callback with %zu points: %s",
+                        pointcloud.size(),
+                        ex.what());
+            }
         });
         imu_subsciber = create_subscription<sensor_msgs::msg::Imu>(
                 imu_topic,
                 rclcpp::SensorDataQoS(),
                 [this](const sensor_msgs::msg::Imu &msg) {
+                    std::scoped_lock lock(lio_mutex_);
                     common::ImuMsg imu_msg;
                     imu_msg.angular_velocity = Eigen::Vector3d(msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z);
                     imu_msg.linear_acceleration = Eigen::Vector3d(msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z);
                     imu_msg.timestamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9;
-                    small_point_lio->on_imu_callback(imu_msg);
-                    small_point_lio->handle_once();
+                    try {
+                        small_point_lio->on_imu_callback(imu_msg);
+                        small_point_lio->handle_once();
+                    } catch (const std::exception &ex) {
+                        RCLCPP_ERROR(
+                                rclcpp::get_logger("small_point_lio"),
+                                "Unhandled exception in imu callback at %.9f: %s",
+                                imu_msg.timestamp,
+                                ex.what());
+                    }
                 });
     }
 

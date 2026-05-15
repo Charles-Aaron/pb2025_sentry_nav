@@ -31,7 +31,9 @@ endif()
 
 # optimize performance
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    add_compile_options("-march=native")
+    # Avoid -march=native here: this package passes Eigen/PCL point-cloud
+    # containers across the system PCL ABI, which is built with generic CPU
+    # alignment settings on Ubuntu/ROS.
     add_compile_options("-ffast-math")
     add_compile_options("-fno-math-errno")
 endif()
@@ -43,6 +45,7 @@ endif()
 find_package(ament_cmake_auto REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(OpenMP REQUIRED)
+find_package(PCL REQUIRED COMPONENTS common io filters registration)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclpy REQUIRED)
@@ -79,6 +82,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     3rdparty
     src
     ${CMAKE_CURRENT_BINARY_DIR}/include
+    ${PCL_INCLUDE_DIRS}
 )
 target_link_libraries(${PROJECT_NAME}
     Eigen3::Eigen

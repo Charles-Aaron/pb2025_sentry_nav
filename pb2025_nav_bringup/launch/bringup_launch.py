@@ -52,6 +52,15 @@ def generate_launch_description():
     log_level = LaunchConfiguration("log_level")
     lio_backend = LaunchConfiguration("lio_backend")
     use_small_gicp_relocalization = LaunchConfiguration("use_small_gicp_relocalization")
+    small_point_lio_auto_initial_registration = LaunchConfiguration(
+        "small_point_lio_auto_initial_registration"
+    )
+    initial_pose_x = LaunchConfiguration("initial_pose_x")
+    initial_pose_y = LaunchConfiguration("initial_pose_y")
+    initial_pose_z = LaunchConfiguration("initial_pose_z")
+    initial_pose_roll = LaunchConfiguration("initial_pose_roll")
+    initial_pose_pitch = LaunchConfiguration("initial_pose_pitch")
+    initial_pose_yaw = LaunchConfiguration("initial_pose_yaw")
     use_pointcloud_filter = LaunchConfiguration("use_pointcloud_filter")
     terrain_registered_scan_topic = LaunchConfiguration("terrain_registered_scan_topic")
 
@@ -152,6 +161,48 @@ def generate_launch_description():
         description="Whether to enable small_gicp_relocalization in map-based localization mode",
     )
 
+    declare_small_point_lio_auto_initial_registration_cmd = DeclareLaunchArgument(
+        "small_point_lio_auto_initial_registration",
+        default_value="True",
+        description="Whether small_point_lio should run ICP relocalization automatically at startup",
+    )
+
+    declare_initial_pose_x_cmd = DeclareLaunchArgument(
+        "initial_pose_x",
+        default_value="0.0",
+        description="Initial pose x in map/odom frame",
+    )
+
+    declare_initial_pose_y_cmd = DeclareLaunchArgument(
+        "initial_pose_y",
+        default_value="0.0",
+        description="Initial pose y in map/odom frame",
+    )
+
+    declare_initial_pose_z_cmd = DeclareLaunchArgument(
+        "initial_pose_z",
+        default_value="0.0",
+        description="Initial pose z in map/odom frame",
+    )
+
+    declare_initial_pose_roll_cmd = DeclareLaunchArgument(
+        "initial_pose_roll",
+        default_value="0.0",
+        description="Initial pose roll in radians",
+    )
+
+    declare_initial_pose_pitch_cmd = DeclareLaunchArgument(
+        "initial_pose_pitch",
+        default_value="0.0",
+        description="Initial pose pitch in radians",
+    )
+
+    declare_initial_pose_yaw_cmd = DeclareLaunchArgument(
+        "initial_pose_yaw",
+        default_value="0.0",
+        description="Initial pose yaw in radians",
+    )
+
     declare_use_pointcloud_filter_cmd = DeclareLaunchArgument(
         "use_pointcloud_filter",
         default_value="True",
@@ -210,6 +261,13 @@ def generate_launch_description():
                     "container_name": "nav2_container",
                     "lio_backend": lio_backend,
                     "use_small_gicp_relocalization": use_small_gicp_relocalization,
+                    "small_point_lio_auto_initial_registration": small_point_lio_auto_initial_registration,
+                    "initial_pose_x": initial_pose_x,
+                    "initial_pose_y": initial_pose_y,
+                    "initial_pose_z": initial_pose_z,
+                    "initial_pose_roll": initial_pose_roll,
+                    "initial_pose_pitch": initial_pose_pitch,
+                    "initial_pose_yaw": initial_pose_yaw,
                 }.items(),
             ),
             IncludeLaunchDescription(
@@ -251,6 +309,13 @@ def generate_launch_description():
     ld.add_action(declare_log_level_cmd)
     ld.add_action(declare_lio_backend_cmd)
     ld.add_action(declare_use_small_gicp_relocalization_cmd)
+    ld.add_action(declare_small_point_lio_auto_initial_registration_cmd)
+    ld.add_action(declare_initial_pose_x_cmd)
+    ld.add_action(declare_initial_pose_y_cmd)
+    ld.add_action(declare_initial_pose_z_cmd)
+    ld.add_action(declare_initial_pose_roll_cmd)
+    ld.add_action(declare_initial_pose_pitch_cmd)
+    ld.add_action(declare_initial_pose_yaw_cmd)
     ld.add_action(declare_use_pointcloud_filter_cmd)
     ld.add_action(declare_terrain_registered_scan_topic_cmd)
 

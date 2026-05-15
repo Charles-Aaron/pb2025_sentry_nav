@@ -239,6 +239,19 @@ small_point_lio:
 
     publish_odometry_without_downsample: True
 
+    enable_relocalization: True
+    enable_manual_pose_adjustment: True
+    auto_initial_registration: True
+    prior_pcd_file: ""
+    init_pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    initial_registration_min_points: 2500
+    initial_registration_timeout_sec: 80.0
+    registration_max_iterations: 15
+    global_leaf_size: 0.1
+    registered_leaf_size: 0.05
+    max_correspondence_distance: 3.0
+    icp_fitness_score_threshold: 1.0
+
 plain_slam_ros2:
   ros__parameters:
     lidar_type: "livox"

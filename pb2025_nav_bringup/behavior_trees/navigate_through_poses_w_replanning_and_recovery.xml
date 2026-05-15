@@ -12,19 +12,19 @@
                             default_controller="FollowPath"
                             topic_name="controller_selector"/>
         <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}"
-                             default_goal_checker="through_pose_goal_checker"
+                             default_goal_checker="general_goal_checker"
                              topic_name="goal_checker_selector"/>
-        <RateController hz="3.0">
+        <RemovePassedGoals input_goals="{goals}"
+                           output_goals="{goals}"
+                           radius="0.85"
+                           global_frame="map"
+                           robot_base_frame="gimbal_yaw_fake"/>
+        <RateController hz="0.333">
           <RecoveryNode name="ComputePathThroughPoses"
                         number_of_retries="1">
-            <ReactiveSequence>
-              <RemovePassedGoals input_goals="{goals}"
-                                 output_goals="{goals}"
-                                 radius="1.0"/>
-              <ComputePathThroughPoses goals="{goals}"
-                                       path="{path}"
-                                       planner_id="{selected_planner}"/>
-            </ReactiveSequence>
+            <ComputePathThroughPoses goals="{goals}"
+                                     path="{path}"
+                                     planner_id="{selected_planner}"/>
             <ClearEntireCostmap name="ClearGlobalCostmap-Context"
                                 service_name="global_costmap/clear_entirely_global_costmap"/>
           </RecoveryNode>

@@ -17,7 +17,12 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, SetEnvironmentVariable, TimerAction
+from launch.actions import (
+    DeclareLaunchArgument,
+    GroupAction,
+    SetEnvironmentVariable,
+    TimerAction,
+)
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import LoadComposableNodes, Node
@@ -28,6 +33,10 @@ from nav2_common.launch import RewrittenYaml
 def generate_launch_description():
     # Get the launch directory
     bringup_dir = get_package_share_directory("pb2025_nav_bringup")
+    costmap_switch_dir = get_package_share_directory("costmap_switch")
+    costmap_switch_config = os.path.join(
+        costmap_switch_dir, "config", "costmap_switch.yaml"
+    )
 
     namespace = LaunchConfiguration("namespace")
     use_sim_time = LaunchConfiguration("use_sim_time")
@@ -59,6 +68,16 @@ def generate_launch_description():
             source_file=params_file,
             root_key=namespace,
             param_rewrites=param_substitutions,
+            convert_types=True,
+        ),
+        allow_substs=True,
+    )
+
+    configured_costmap_switch_params = ParameterFile(
+        RewrittenYaml(
+            source_file=costmap_switch_config,
+            root_key=namespace,
+            param_rewrites={"use_sim_time": use_sim_time},
             convert_types=True,
         ),
         allow_substs=True,
@@ -153,6 +172,20 @@ def generate_launch_description():
         parameters=[configured_params],
         remappings=[
             ("registered_scan", terrain_registered_scan_topic),
+        ],
+    )
+
+    start_costmap_switch_cmd = Node(
+        package="costmap_switch",
+        executable="costmap_switch",
+        name="costmap_switch",
+        output="screen",
+        respawn=use_respawn,
+        respawn_delay=2.0,
+        parameters=[configured_costmap_switch_params],
+        remappings=[
+            ("/tf", "tf"),
+            ("/tf_static", "tf_static"),
         ],
     )
 
@@ -412,6 +445,7 @@ def generate_launch_description():
     # Add the actions to launch all of the navigation nodes
     ld.add_action(start_terrain_analysis_cmd)
     ld.add_action(start_terrain_analysis_ext_cmd)
+    ld.add_action(start_costmap_switch_cmd)
     ld.add_action(load_nodes)
     ld.add_action(load_composable_nodes)
 
